@@ -82,6 +82,44 @@ final class BoardModel: ObservableObject {
 
     init() {
         apply(PreferencesStore.shared.load())
+        scheduleCollapseExpiry()
+    }
+
+    // MARK: menu bar icon collapse
+
+    /// The pending end of a snooze. On the wall clock, so a deadline that passes while
+    /// the Mac sleeps fires on wake rather than hours late.
+    private var collapseExpiry: DispatchWorkItem?
+
+    /// Fold the menu bar icon, or open it again. Saved at once, so a relaunch keeps it.
+    func setIconCollapse(_ collapse: IconCollapse, customMinutes: Int? = nil) {
+        updatePreferences {
+            $0.iconCollapse = collapse
+            if let customMinutes { $0.iconCollapseCustomMinutes = IconCollapse.clampMinutes(customMinutes) }
+        }
+        persist()
+        scheduleCollapseExpiry()
+        switch collapse {
+        case .expanded: Log.write("menu bar: icon expanded")
+        case .untilExpanded: Log.write("menu bar: icon collapsed until expanded")
+        case .until(let deadline): Log.write("menu bar: icon collapsed until \(deadline)")
+        }
+    }
+
+    private func scheduleCollapseExpiry() {
+        collapseExpiry?.cancel()
+        collapseExpiry = nil
+        guard let deadline = preferences.iconCollapse.deadline else { return }
+        let work = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self, self.preferences.iconCollapse.deadline == deadline else { return }
+                self.setIconCollapse(.expanded)
+            }
+        }
+        collapseExpiry = work
+        DispatchQueue.main.asyncAfter(
+            wallDeadline: .now() + max(0, deadline.timeIntervalSinceNow), execute: work
+        )
     }
 
     /// Adopt a settings document. The single path by which stored preferences reach

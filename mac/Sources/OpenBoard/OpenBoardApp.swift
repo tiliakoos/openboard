@@ -344,7 +344,10 @@ struct StatusItemLabel: View {
     var body: some View {
         // Image, not shapes: MenuBarExtra's label only reliably renders Text and
         // Image. See StatusItemImage for what that cost to find out.
-        Image(nsImage: StatusItemImage.make(slots: board.slots, padLive: board.device.isUsable))
+        Image(nsImage: StatusItemImage.make(
+            slots: board.slots, padLive: board.device.isUsable,
+            collapse: board.preferences.iconCollapse
+        ))
     }
 }
 

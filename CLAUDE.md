@@ -153,7 +153,8 @@ is what makes the suite possible at all.
   not be near-white (the pad's resting state is white).
 - **The menu bar works without the pad.** `StatusItemImage` draws the sessions whether
   or not the pad is reachable: colour is state, shape is the pad (square live, round away
-  or asleep), one mark means no sessions. The popover is a board of keys with the pad and
+  or asleep), one mark means no sessions. Collapsed by hand (`IconCollapse`, saved in
+  config so a snooze survives relaunch) it is one hollow mark, orange while one waits. The popover is a board of keys with the pad and
   a plain session list without it. Away and asleep are normal and say nothing; only
   `DeviceStatus.isFault` gets a banner.
 - **The ring summarises, it does not duplicate** (`Ambient.swift`). Dark by default, fires

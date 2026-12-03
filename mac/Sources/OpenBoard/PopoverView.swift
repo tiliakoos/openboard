@@ -31,6 +31,7 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if isCollapsed { collapsedBanner }
 
             // Setup first, then the hardware. An install missing hooks has a working
             // pad and six keys that will never change — showing that board is showing
@@ -138,6 +139,34 @@ struct PopoverView: View {
         let count = Text("\(live) session\(live == 1 ? "" : "s")")
         guard blocked > 0 else { return count }
         return Text("\(count) \(Text("· \(blocked) blocked").fontWeight(.regular).foregroundStyle(.secondary))")
+    }
+
+    // MARK: icon collapse
+
+    private var isCollapsed: Bool { board.preferences.iconCollapse.isActive(at: Date()) }
+
+    /// Closes the panel first, so the change is seen on the icon it is about. Closing is
+    /// a click on the status item, which has to land before the item changes width.
+    private func setCollapse(_ collapse: IconCollapse, customMinutes: Int?) {
+        commands.dismissMenu()
+        board.setIconCollapse(collapse, customMinutes: customMinutes)
+    }
+
+    /// Says the icon was folded by hand, and until when — the icon alone looks like a
+    /// quiet board, and a collapse forgotten about would be read as one.
+    private var collapsedBanner: some View {
+        HStack(spacing: 8) {
+            Image(nsImage: StatusItemImage.collapsedMark(padLive: padLive))
+            Text(IconCollapseRows.describe(board.preferences.iconCollapse, now: Date()))
+                .font(.system(size: 12))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button("Expand") { setCollapse(.expanded, customMinutes: nil) }
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(.quaternary.opacity(0.5))
     }
 
     // MARK: blocked
@@ -296,6 +325,11 @@ struct PopoverView: View {
 
     private var commandRows: some View {
         VStack(spacing: 1) {
+            IconCollapseRows(
+                collapse: board.preferences.iconCollapse,
+                customMinutes: board.preferences.iconCollapseCustomMinutes,
+                set: setCollapse
+            )
             MenuRow("Find running sessions") { commands.reconnect() }
             // Close first, then open. The panel's dismissal is a click on the status
             // item, and doing it *after* activating our own window would land the click
@@ -660,6 +694,106 @@ struct MenuRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(HoverRowStyle(tint: SystemColors.hover))
+    }
+}
+
+/**
+ Collapse the menu bar icon for a while, or until expanded; or expand it again.
+
+ Unfolds in place, because a MenuBarExtra window has no submenus. A custom length is
+ hours and minutes in 5-minute steps, and the last one used is offered next time.
+ */
+struct IconCollapseRows: View {
+    let collapse: IconCollapse
+    let customMinutes: Int
+    let set: (IconCollapse, Int?) -> Void
+
+    @State private var isOpen = false
+    @State private var isCustom = false
+    @State private var hours = 0
+    @State private var minutes = 0
+
+    private var total: Int { hours * 60 + minutes }
+
+    var body: some View {
+        if collapse.isActive(at: Date()) {
+            MenuRow("Expand menu bar icon") { set(.expanded, nil) }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    isOpen.toggle()
+                    if !isOpen { isCustom = false }
+                } label: {
+                    HStack {
+                        Text("Collapse menu bar icon").font(.system(size: 13))
+                        Spacer(minLength: 0)
+                        Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(HoverRowStyle(tint: SystemColors.hover))
+
+                if isOpen { lengths }
+                if isOpen, isCustom { custom }
+            }
+        }
+    }
+
+    private var lengths: some View {
+        HStack(spacing: 6) {
+            Button("1 hour") { set(.until(Date().addingTimeInterval(3600)), nil) }
+            Button("3 hours") { set(.until(Date().addingTimeInterval(3 * 3600)), nil) }
+            if isCustom {
+                Button("Custom…") { isCustom = false }.buttonStyle(.borderedProminent)
+            } else {
+                Button("Custom…") {
+                    let clamped = IconCollapse.clampMinutes(customMinutes)
+                    hours = clamped / 60
+                    minutes = clamped % 60
+                    isCustom = true
+                }
+            }
+            Button("Until I expand") { set(.untilExpanded, nil) }
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 8)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
+    }
+
+    private var custom: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 14) {
+                Stepper("\(hours) h", value: $hours, in: 0...23)
+                Stepper("\(minutes) m", value: $minutes, in: 0...55, step: IconCollapse.stepMinutes)
+            }
+            .font(.system(size: 12).monospacedDigit())
+            let length = TimeInterval(total * 60)
+            Button("Collapse until \(Self.time(Date().addingTimeInterval(length), now: Date()))") {
+                set(.until(Date().addingTimeInterval(length)), total)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(total < IconCollapse.stepMinutes)
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+    }
+
+    /// "Icon collapsed until 5:40 pm", or with no time when it waits to be expanded.
+    static func describe(_ collapse: IconCollapse, now: Date) -> String {
+        guard let deadline = collapse.deadline else { return "Icon collapsed" }
+        return "Icon collapsed until \(time(deadline, now: now))"
+    }
+
+    /// A custom length can run past midnight, so a time that is not today says so.
+    static func time(_ date: Date, now: Date) -> String {
+        let clock = date.formatted(date: .omitted, time: .shortened)
+        return Calendar.current.isDate(date, inSameDayAs: now) ? clock : "tomorrow \(clock)"
     }
 }
 
