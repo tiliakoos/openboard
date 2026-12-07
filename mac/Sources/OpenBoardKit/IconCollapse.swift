@@ -45,17 +45,6 @@ public enum IconCollapse: Equatable, Sendable {
         case .untilExpanded: "untilExpanded"
         }
     }
-
-    /// Custom lengths, in minutes: 5-minute steps up to 23 h 55 m.
-    public static let stepMinutes = 5
-    public static let maxMinutes = 23 * 60 + 55
-    public static let defaultCustomMinutes = 90
-
-    /// A typed or stepped length brought onto the grid the picker offers.
-    public static func clampMinutes(_ minutes: Int) -> Int {
-        let stepped = (minutes + stepMinutes / 2) / stepMinutes * stepMinutes
-        return min(max(stepped, stepMinutes), maxMinutes)
-    }
 }
 
 /**

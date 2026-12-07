@@ -147,9 +147,9 @@ struct PopoverView: View {
 
     /// Closes the panel first, so the change is seen on the icon it is about. Closing is
     /// a click on the status item, which has to land before the item changes width.
-    private func setCollapse(_ collapse: IconCollapse, customMinutes: Int?) {
+    private func setCollapse(_ collapse: IconCollapse) {
         commands.dismissMenu()
-        board.setIconCollapse(collapse, customMinutes: customMinutes)
+        board.setIconCollapse(collapse)
     }
 
     /// Says the icon was folded by hand, and until when — the icon alone looks like a
@@ -161,7 +161,7 @@ struct PopoverView: View {
                 .font(.system(size: 12))
                 .lineLimit(1)
             Spacer(minLength: 0)
-            Button("Expand") { setCollapse(.expanded, customMinutes: nil) }
+            Button("Expand") { setCollapse(.expanded) }
                 .controlSize(.small)
         }
         .padding(.horizontal, 14)
@@ -327,7 +327,6 @@ struct PopoverView: View {
         VStack(spacing: 1) {
             IconCollapseRows(
                 collapse: board.preferences.iconCollapse,
-                customMinutes: board.preferences.iconCollapseCustomMinutes,
                 set: setCollapse
             )
             MenuRow("Find running sessions") { commands.reconnect() }
@@ -672,11 +671,13 @@ struct StateBadge: View {
 struct MenuRow: View {
     let title: String
     var shortcut: String?
+    var indent: CGFloat = 0
     let action: () -> Void
 
-    init(_ title: String, shortcut: String? = nil, action: @escaping () -> Void) {
+    init(_ title: String, shortcut: String? = nil, indent: CGFloat = 0, action: @escaping () -> Void) {
         self.title = title
         self.shortcut = shortcut
+        self.indent = indent
         self.action = action
     }
 
@@ -689,6 +690,7 @@ struct MenuRow: View {
                     Text(shortcut).font(.system(size: 13)).foregroundStyle(.tertiary)
                 }
             }
+            .padding(.leading, indent)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .contentShape(.rect)
@@ -698,38 +700,30 @@ struct MenuRow: View {
 }
 
 /**
- Collapse the menu bar icon for a while, or until expanded; or expand it again.
+ Collapse the menu bar icon for an hour or until expanded; or expand it again.
 
- Unfolds in place, because a MenuBarExtra window has no submenus. A custom length is
- hours and minutes in 5-minute steps, and the last one used is offered next time.
+ Unfolds in place as indented rows, because a MenuBarExtra window has no submenus. Rows,
+ not system buttons: the panel is never the key window, so system buttons draw in their
+ faded inactive style and all but vanish on the glass.
  */
 struct IconCollapseRows: View {
     let collapse: IconCollapse
-    let customMinutes: Int
-    let set: (IconCollapse, Int?) -> Void
+    let set: (IconCollapse) -> Void
 
     @State private var isOpen = false
-    @State private var isCustom = false
-    @State private var hours = 0
-    @State private var minutes = 0
-
-    private var total: Int { hours * 60 + minutes }
 
     var body: some View {
         if collapse.isActive(at: Date()) {
-            MenuRow("Expand menu bar icon") { set(.expanded, nil) }
+            MenuRow("Expand menu bar icon") { set(.expanded) }
         } else {
-            VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    isOpen.toggle()
-                    if !isOpen { isCustom = false }
-                } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Button { isOpen.toggle() } label: {
                     HStack {
                         Text("Collapse menu bar icon").font(.system(size: 13))
                         Spacer(minLength: 0)
                         Image(systemName: isOpen ? "chevron.down" : "chevron.right")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
@@ -737,51 +731,12 @@ struct IconCollapseRows: View {
                 }
                 .buttonStyle(HoverRowStyle(tint: SystemColors.hover))
 
-                if isOpen { lengths }
-                if isOpen, isCustom { custom }
-            }
-        }
-    }
-
-    private var lengths: some View {
-        HStack(spacing: 6) {
-            Button("1 hour") { set(.until(Date().addingTimeInterval(3600)), nil) }
-            Button("3 hours") { set(.until(Date().addingTimeInterval(3 * 3600)), nil) }
-            if isCustom {
-                Button("Custom…") { isCustom = false }.buttonStyle(.borderedProminent)
-            } else {
-                Button("Custom…") {
-                    let clamped = IconCollapse.clampMinutes(customMinutes)
-                    hours = clamped / 60
-                    minutes = clamped % 60
-                    isCustom = true
+                if isOpen {
+                    MenuRow("For 1 hour", indent: 16) { set(.until(Date().addingTimeInterval(3600))) }
+                    MenuRow("Until I expand", indent: 16) { set(.untilExpanded) }
                 }
             }
-            Button("Until I expand") { set(.untilExpanded, nil) }
         }
-        .controlSize(.small)
-        .padding(.horizontal, 8)
-        .padding(.top, 2)
-        .padding(.bottom, 6)
-    }
-
-    private var custom: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 14) {
-                Stepper("\(hours) h", value: $hours, in: 0...23)
-                Stepper("\(minutes) m", value: $minutes, in: 0...55, step: IconCollapse.stepMinutes)
-            }
-            .font(.system(size: 12).monospacedDigit())
-            let length = TimeInterval(total * 60)
-            Button("Collapse until \(Self.time(Date().addingTimeInterval(length), now: Date()))") {
-                set(.until(Date().addingTimeInterval(length)), total)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(total < IconCollapse.stepMinutes)
-        }
-        .controlSize(.small)
-        .padding(.horizontal, 8)
-        .padding(.bottom, 8)
     }
 
     /// "Icon collapsed until 5:40 pm", or with no time when it waits to be expanded.

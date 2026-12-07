@@ -92,11 +92,8 @@ final class BoardModel: ObservableObject {
     private var collapseExpiry: DispatchWorkItem?
 
     /// Fold the menu bar icon, or open it again. Saved at once, so a relaunch keeps it.
-    func setIconCollapse(_ collapse: IconCollapse, customMinutes: Int? = nil) {
-        updatePreferences {
-            $0.iconCollapse = collapse
-            if let customMinutes { $0.iconCollapseCustomMinutes = IconCollapse.clampMinutes(customMinutes) }
-        }
+    func setIconCollapse(_ collapse: IconCollapse) {
+        updatePreferences { $0.iconCollapse = collapse }
         persist()
         scheduleCollapseExpiry()
         switch collapse {

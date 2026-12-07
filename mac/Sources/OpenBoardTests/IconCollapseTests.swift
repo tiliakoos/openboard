@@ -41,17 +41,4 @@ func runIconCollapseTests() {
         expectEqual(Preferences.merging(["iconCollapse": true]).iconCollapse, .expanded)
         expectEqual(Preferences.merging(["iconCollapse": "nonsense"]).iconCollapse, .expanded)
     }
-
-    test("a custom length lands on the 5-minute grid, between 5 min and 23 h 55 m") {
-        expectEqual(IconCollapse.clampMinutes(150), 150)
-        expectEqual(IconCollapse.clampMinutes(152), 150)
-        expectEqual(IconCollapse.clampMinutes(153), 155)
-        expectEqual(IconCollapse.clampMinutes(0), 5)
-        expectEqual(IconCollapse.clampMinutes(-40), 5)
-        expectEqual(IconCollapse.clampMinutes(24 * 60), 23 * 60 + 55)
-        var prefs = Preferences.default
-        prefs.iconCollapseCustomMinutes = 150
-        expectEqual(Preferences.merging(prefs.json).iconCollapseCustomMinutes, 150)
-        expectEqual(Preferences.merging(["iconCollapseCustomMinutes": 9999]).iconCollapseCustomMinutes, 1435)
-    }
 }

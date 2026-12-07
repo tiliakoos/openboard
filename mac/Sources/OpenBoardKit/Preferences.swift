@@ -119,8 +119,6 @@ public struct Preferences: Equatable, Sendable {
     /// The menu bar icon folded by hand. Runtime state rather than a setting, kept here
     /// so a snooze survives a relaunch. See `IconCollapse`.
     public var iconCollapse: IconCollapse = .expanded
-    /// The last custom snooze length, in minutes, offered again next time.
-    public var iconCollapseCustomMinutes = IconCollapse.defaultCustomMinutes
 
     public struct Encoder: Equatable, Sendable {
         /// `scroll-up` or `scroll-down`, per direction.
@@ -625,9 +623,6 @@ extension Preferences {
         }
         if let value = json["agentKeysJump"] as? Bool { result.agentKeysJump = value }
         result.iconCollapse = IconCollapse(json: json["iconCollapse"])
-        if let value = json["iconCollapseCustomMinutes"] as? Int {
-            result.iconCollapseCustomMinutes = IconCollapse.clampMinutes(value)
-        }
 
         return result
     }
@@ -729,7 +724,6 @@ extension Preferences {
             "voiceChord": voiceChord,
             "voiceTracking": voiceTracking.rawValue,
             "agentKeysJump": agentKeysJump,
-            "iconCollapseCustomMinutes": iconCollapseCustomMinutes,
         ]
         if let collapse = iconCollapse.json { document["iconCollapse"] = collapse }
         return document

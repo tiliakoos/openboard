@@ -72,8 +72,8 @@ colours as the keys, whether or not the pad is connected, so it still works away
 desk. Square marks mean the pad is live; round ones mean it is away or asleep. With no
 session running it folds to a single mark.
 
-You can also fold it by hand, from **Collapse menu bar icon** in the menu: for an hour,
-three hours, a custom length, or until you expand it. Collapsed, the mark is hollow, and
+You can also fold it by hand, from **Collapse menu bar icon** in the menu: for an hour
+or until you expand it. Collapsed, the mark is hollow, and
 it turns orange while a session waits on you. The pad is unaffected.
 
 The menu follows suit: with the pad it lists the six keys, without it a plain list of
