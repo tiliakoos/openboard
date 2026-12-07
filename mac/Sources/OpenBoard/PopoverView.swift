@@ -695,7 +695,7 @@ struct MenuRow: View {
             .padding(.vertical, 5)
             .contentShape(.rect)
         }
-        .buttonStyle(HoverRowStyle(tint: SystemColors.hover))
+        .buttonStyle(HoverRowStyle.menu)
     }
 }
 
@@ -729,7 +729,7 @@ struct IconCollapseRows: View {
                     .padding(.vertical, 5)
                     .contentShape(.rect)
                 }
-                .buttonStyle(HoverRowStyle(tint: SystemColors.hover))
+                .buttonStyle(HoverRowStyle.menu)
 
                 if isOpen {
                     MenuRow("For 1 hour", indent: 16) { set(.until(Date().addingTimeInterval(3600))) }
@@ -815,10 +815,17 @@ struct GhostButtonStyle: ButtonStyle {
 struct HoverRowStyle: ButtonStyle {
     /// Follows the system highlight rather than a fixed grey. See `SystemColors`.
     var tint: Color = SystemColors.hover
+    /// A solid tint, with the label turned white on it.
+    var filled = false
     @State private var hovering = false
+
+    /// Command rows, hovered the way a native menu does: solid accent, white text. A
+    /// faint tint vanished on the glass once the highlight colour was a light one.
+    static var menu: HoverRowStyle { HoverRowStyle(tint: SystemColors.accent, filled: true) }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .foregroundStyle(filled && hovering ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .background(hovering ? tint : .clear, in: .rect(cornerRadius: 7))
             .onHover { hovering = $0 }
     }
