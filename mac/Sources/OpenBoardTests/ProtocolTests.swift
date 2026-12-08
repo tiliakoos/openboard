@@ -523,6 +523,26 @@ func runShowTests() {
         expectEqual(completion.steps.last?.side.e, CodexProtocol.Effect.off.rawValue)
     }
 
+    test("only a lap's fade is skippable, so a lit ring can take over from the snake") {
+        // Before a lit ring the fade dips to black and relights: the 2026-12-08 flicker.
+        for name in ["completion", "question"] {
+            let lap = try Harness.require(Shows.show(named: name))
+            expect(lap.steps.first?.fadesToDark == false, "\(name): the snake must always play")
+            expect(lap.steps.dropFirst().allSatisfy(\.fadesToDark), "\(name): the whole fade skips")
+        }
+        for show in Shows.all where !["completion", "question"].contains(show.name) {
+            expect(!show.steps.contains(where: \.fadesToDark), "\(show.name) has no fade to skip")
+        }
+    }
+
+    test("a ring is dark when off or at zero brightness") {
+        expect(CodexProtocol.LightingSide.off.isDark)
+        let dim = CodexProtocol.LightingSide(color: RGB(0x09B821), brightness: 0, effect: .solid, speed: 0)
+        expect(dim.isDark)
+        let lit = CodexProtocol.LightingSide(color: RGB(0x09B821), brightness: 0.87, effect: .breath, speed: 0.25)
+        expect(!lit.isDark)
+    }
+
     test("error differs in shape, not only in hue") {
         // A failure must not be mistakable for a completion out of the corner of an eye.
         let error = try Harness.require(Shows.show(named: "error"))

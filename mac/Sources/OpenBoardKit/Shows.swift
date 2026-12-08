@@ -19,6 +19,9 @@ public struct Show: Sendable {
     public struct Step: Sendable {
         public let side: CodexProtocol.LightingSide
         public let milliseconds: Int
+        /// Part of a lap's fade to dark. Played only when the ring is going dark
+        /// afterwards: before a lit ring it reads as a dip to black and back.
+        public var fadesToDark = false
     }
 
     public let name: String
@@ -73,8 +76,8 @@ public enum Shows {
             if levels.last == level { continue }
             levels.append(level)
         }
-        return levels.map { step(color, .solid, $0, 0, ms) }
-            + [step(0x000000, .off, 0, 0, 80)]
+        return (levels.map { step(color, .solid, $0, 0, ms) } + [step(0x000000, .off, 0, 0, 80)])
+            .map { var fade = $0; fade.fadesToDark = true; return fade }
     }
 
     private static let red: UInt32 = 0xFF0000
@@ -88,12 +91,14 @@ public enum Shows {
     public static let all: [Show] = [
         Show(
             name: "completion", label: "Completion lap",
-            description: "A green snake lap, then a slow fade to dark.",
+            description: "A green snake lap, then back to the ring (or a slow fade, if it rests dark).",
             auto: true,
             // One slow lap. At 0.6 the snake lapped several times and read as flashing.
             steps: [step(green, .snake, 1, 0.12, 4200)]
                 // Fade rather than cut: snapping to dark reads as a glitch. Solid,
                 // because a snake mid-fade looks like it is failing rather than ending.
+                // Skipped when the ring has a lit state to return to: fading to black
+                // and relighting read as a flicker.
                 + fadeOut(green)
         ),
         Show(
@@ -113,7 +118,7 @@ public enum Shows {
         ),
         Show(
             name: "question", label: "Question lap",
-            description: "An orange snake lap, then a slow fade to dark.",
+            description: "An orange snake lap, then back to the ring (or a slow fade, if it rests dark).",
             auto: true,
             steps: [step(orange, .snake, 1, 0.16, 3200)]
                 + fadeOut(orange, from: 0.5, steps: 10, ms: 65)

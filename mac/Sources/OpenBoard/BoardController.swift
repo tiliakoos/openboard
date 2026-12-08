@@ -2304,6 +2304,19 @@ final class BoardController: ObservableObject {
             + registry.waiting.filter { $0.state.isAttention && !$0.held && !$0.dismissed }.map(\.state)
     }
 
+    /// Auto-off has the lights down. Dictation's ring overrides it.
+    private var lightsAreOut: Bool {
+        !voiceIsActive && AutoOff.isDark(
+            idleFor: Date().timeIntervalSince(lastActivity),
+            after: model.preferences.autoOffSeconds,
+            states: signalledStates
+        )
+    }
+
+    /// The ring has nothing to show once a show hands it back — the same rule `paint()`
+    /// uses to pick it.
+    private var ringRestsDark: Bool { lightsAreOut || ambientSide().isDark }
+
     /// Push the whole board to the pad.
     ///
     /// Nothing paints without calibration: slot order is never assumed, and a
@@ -2363,11 +2376,7 @@ final class BoardController: ObservableObject {
             return
         }
 
-        let dark = !voiceIsActive && AutoOff.isDark(
-            idleFor: Date().timeIntervalSince(lastActivity),
-            after: model.preferences.autoOffSeconds,
-            states: signalledStates
-        )
+        let dark = lightsAreOut
         if dark != isDark {
             Log.write("auto-off: lights \(dark ? "off" : "on")")
             isDark = dark
@@ -2659,6 +2668,13 @@ final class BoardController: ObservableObject {
             var elapsed = Duration.zero
             for (index, step) in show.steps.enumerated() {
                 guard !Task.isCancelled else { return }
+                // A fade to dark only suits a ring that stays dark. Before a lit one it
+                // dips to black and relights — a flicker — so hand the ring straight back.
+                // Checked before the clock skip, so a late step cannot dodge it.
+                if step.fadesToDark, !self.ringRestsDark {
+                    Log.write("show \(show.name): ring stays lit, no fade")
+                    break
+                }
                 elapsed += .milliseconds(step.milliseconds)
                 if ContinuousClock.now - started >= elapsed, index < show.steps.count - 1 { continue }
                 // Asserted once, then left alone for the step's duration.

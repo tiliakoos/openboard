@@ -171,6 +171,9 @@ public enum CodexProtocol {
             color: RGB(0), brightness: 0, effect: .off, speed: 0
         )
 
+        /// Shows nothing: switched off, or lit at zero brightness.
+        public var isDark: Bool { e == Effect.off.rawValue || b == 0 }
+
         /// Upstream's order: e, b, s, m, c.
         public var json: String {
             "{\"e\":\(e),\"b\":\(CodexProtocol.number(b)),\"s\":\(CodexProtocol.number(s))," +
