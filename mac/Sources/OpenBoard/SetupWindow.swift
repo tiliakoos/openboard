@@ -34,7 +34,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
 
     func show() {
         if let window {
-            raise(window)
+            WindowPolicy.raise(window)
             return
         }
 
@@ -64,25 +64,12 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
         created.center()
 
         window = created
-        raise(created)
+        WindowPolicy.raise(created)
         Log.write("setup: window opened")
     }
 
-    /// Raise properly from an accessory app: become regular first, or the window opens
-    /// behind whatever is frontmost and the click looks ignored.
-    private func raise(_ window: NSWindow) {
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    /// Back to accessory when nothing is on screen — a menu bar tool with a Dock icon
-    /// and no windows is a tool that looks like it failed to quit.
     func windowWillClose(_ notification: Notification) {
         Log.write("setup: window closed")
-        DispatchQueue.main.async {
-            let visible = NSApp.windows.contains { $0.isVisible && $0.canBecomeMain }
-            if !visible { NSApp.setActivationPolicy(.accessory) }
-        }
+        WindowPolicy.windowClosed()
     }
 }

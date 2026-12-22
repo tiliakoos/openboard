@@ -43,7 +43,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     /// Open it, or bring it forward if it is already up.
     func show() {
         if let window {
-            raise(window)
+            WindowPolicy.raise(window)
             // Logged because a silent raise is indistinguishable from doing nothing,
             // which is how the dial appeared broken for an afternoon. It is also the
             // branch the old Settings scene could never take: it was not in
@@ -116,7 +116,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         created.contentView = backdrop
 
         window = created
-        raise(created)
+        WindowPolicy.raise(created)
         // Confirms the thing the Settings scene could not do: this window is in the
         // application's window list, so it can be found, raised and asked about.
         Log.write(
@@ -126,7 +126,19 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         )
     }
 
-    private func raise(_ window: NSWindow) {
+    /// Back to an ambient tool when the window goes away.
+    func windowWillClose(_ notification: Notification) {
+        window = nil
+        Log.write("window: closed")
+        WindowPolicy.windowClosed()
+    }
+}
+
+/// The policy dance both of the app's windows need: ordinary while one is open, no Dock icon
+/// once none is.
+@MainActor
+enum WindowPolicy {
+    static func raise(_ window: NSWindow) {
         // Regular *before* activating: an accessory app cannot become front-most in the
         // way a window needs, and the order matters — raising first leaves the window
         // visible but behind whatever was already there.
@@ -135,16 +147,12 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
-    /// Back to an ambient tool when the window goes away.
-    func windowWillClose(_ notification: Notification) {
-        window = nil
-        Log.write("window: closed — back to accessory")
-        // Deferred: dropping the policy while the close is still in flight leaves the
-        // menu bar in a half-torn-down state, and the next open comes up without focus.
+    /// Deferred: dropping the policy while the close is still in flight leaves the menu bar
+    /// in a half-torn-down state, and the next open comes up without focus.
+    static func windowClosed() {
         DispatchQueue.main.async {
-            NSApp.setActivationPolicy(.accessory)
+            let visible = NSApp.windows.contains { $0.isVisible && $0.canBecomeMain }
+            if !visible { NSApp.setActivationPolicy(.accessory) }
         }
     }
-
-    var isOpen: Bool { window?.isVisible == true }
 }
