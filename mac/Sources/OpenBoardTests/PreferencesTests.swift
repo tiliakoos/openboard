@@ -294,6 +294,16 @@ func runPreferencesTests() {
             registry.isReclaimable(entry, now: start.addingTimeInterval(120), isAlive: { _ in true }),
             "past the configured window it should be reclaimable"
         )
+        var pinned = entry
+        pinned.pinned = true
+        var waiting = entry
+        waiting.state = .awaiting
+        for kept in [pinned, waiting] {
+            expect(
+                !registry.isReclaimable(kept, now: start.addingTimeInterval(120), isAlive: { _ in true }),
+                "silence must not cost a pinned key, or one still waiting for you"
+            )
+        }
     }
 
     test("encoder direction is configurable, and the two ends stay opposite") {

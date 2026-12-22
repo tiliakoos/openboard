@@ -202,7 +202,8 @@ public struct SessionRegistry: Sendable, Equatable {
 
     /**
      A slot may be taken when its session has ended, its process is gone, or it has
-     been silent long enough to assume a killed terminal.
+     been silent long enough to assume a killed terminal. Silence proves nothing about a
+     key put there by hand, or one waiting for you to answer: those are kept.
 
      Liveness is checked independently of `SessionEnd` because that hook is not
      guaranteed to fire — closing a terminal window does not run it.
@@ -214,6 +215,7 @@ public struct SessionRegistry: Sendable, Equatable {
     ) -> Bool {
         if entry.state == .ended { return true }
         if let pid = entry.pid, !isAlive(pid) { return true }
+        guard !entry.pinned, !entry.state.isAttention else { return false }
         return now.timeIntervalSince(entry.updatedAt) > staleInterval
     }
 
