@@ -3,10 +3,7 @@ import Foundation
 /**
  Which physical key a logical slot lights.
 
- Reads the *existing* record at `~/.claude/openboard/calibration.json` unchanged, so
- a pad calibrated under the Node version keeps working — recalibrating means sitting
- there pressing keys against colored lights, and nobody should have to redo it for a
- rewrite.
+ Read from `calibration.json` (see `AppPaths`).
 
  ## Why a missing record is no longer a hard stop
 

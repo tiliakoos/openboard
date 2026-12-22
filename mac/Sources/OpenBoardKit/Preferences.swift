@@ -1,13 +1,8 @@
 import Foundation
 
 /**
- Everything the user can change, in the file they already have.
-
- `~/.claude/openboard/config.json` — the **same path and same schema** the Node version
- wrote, so an existing configuration is picked up unchanged. That is not a nicety: this
- machine's file already carries a white `idle` at 0.2, `working` and `awaiting` on
- shallow-breath, `idle_prompt` mapped to `idle`, and `ACT11` explicitly unassigned. A
- rewrite that quietly ignored all of it would look like the app was broken.
+ Everything the user can change: `config.json` (see `AppPaths`), in the schema the Node
+ version wrote.
 
  Named `Preferences` rather than `Settings` because SwiftUI owns that name for the
  settings *scene*, and the collision is silent until it is not.
@@ -89,15 +84,8 @@ public struct Preferences: Equatable, Sendable {
     public var staleHours: Int
     public var doneDecaySeconds: Int
     /// Whether a session waiting on you keeps its color until the prompt is answered.
-    ///
-    /// Replaced `attentionTimeoutSeconds`, which asked how many minutes to wait before
-    /// giving up on a prompt — a question with no good answer, about an event that
-    /// should not happen. Off restores the old safety net at a fixed 15 minutes.
+    /// Off gives up on it after 15 minutes.
     public var holdAttention: Bool
-    /// Send the keys a paint writes in one `thstatus` message rather than one per key, as
-    /// the ChatGPT app does. Saves the per-message envelope: over Bluetooth the cost is
-    /// ~180ms per 64-byte report, so a full board drops from 12 reports to about 9.
-    public var batchedKeyWrites = false
     /// Idle seconds before every light goes off. 0 means never. See `AutoOff`.
     public var autoOffSeconds: Int
     public var maxHoldSeconds: Int
@@ -494,38 +482,12 @@ extension Preferences {
             }
         }
 
-        /*
-         The stored list is only a choice if it differs from what the app wrote itself.
-
-         `entrypoints` is persisted in full on every save, and until it was actually
-         passed to `Eligibility.evaluate` it had no effect — so an install carrying
-         exactly the old default never chose it, and keeping it would lock out the
-         surface the new default adds.
-        */
-        if let entrypoints = json["entrypoints"] as? [String] {
-            result.entrypoints = Set(entrypoints) == Eligibility.previousDefaultEntrypoints
-                ? Array(Eligibility.defaultEntrypoints).sorted()
-                : entrypoints
-        }
+        if let entrypoints = json["entrypoints"] as? [String] { result.entrypoints = entrypoints }
         if let value = json["scrollLines"] as? Int { result.scrollLines = value }
         if let value = json["staleHours"] as? Int { result.staleHours = value }
         if let value = json["doneDecaySeconds"] as? Int { result.doneDecaySeconds = value }
         if let value = json["holdAttention"] as? Bool { result.holdAttention = value }
-        if let value = json["batchedKeyWrites"] as? Bool { result.batchedKeyWrites = value }
         if let value = json["autoOffSeconds"] as? Int { result.autoOffSeconds = value }
-        /*
-         An old document's timeout, read as the decision it encoded.
-
-         Only a value that *differs* from the old shipped default is one. Almost every
-         existing file carries 900 because that is what was written on first launch, not
-         because anyone chose it — migrating those to "expire" would hand the entire
-         installed base the opposite of the new behaviour on the strength of a number
-         they never typed. 0 already meant never expire.
-        */
-        let oldDefault = 900
-        if json["holdAttention"] == nil, let legacy = json["attentionTimeoutSeconds"] as? Int {
-            result.holdAttention = legacy <= 0 || legacy == oldDefault
-        }
         if let value = json["maxHoldSeconds"] as? Int { result.maxHoldSeconds = value }
         if let value = json["voiceChord"] as? Bool { result.voiceChord = value }
         if let raw = json["voiceTracking"] as? String,
@@ -616,7 +578,6 @@ extension Preferences {
             "staleHours": staleHours,
             "doneDecaySeconds": doneDecaySeconds,
             "holdAttention": holdAttention,
-            "batchedKeyWrites": batchedKeyWrites,
             "autoOffSeconds": autoOffSeconds,
             "maxHoldSeconds": maxHoldSeconds,
             "voiceChord": voiceChord,

@@ -2445,13 +2445,7 @@ final class BoardController: ObservableObject {
              */
             let full = Date().timeIntervalSince(lastFullKeys) >= Self.fullKeyInterval
             let changed = full ? threads : threads.filter { lastKeys[$0.id] != $0 }
-            // The vendor's own SDK sends every slot in one call. Kept switchable: the pad
-            // acknowledges a message it ignores, so only a look at it confirms the change.
-            if model.preferences.batchedKeyWrites {
-                if !changed.isEmpty { batch.append(device.prepare(threads: changed)) }
-            } else {
-                batch += changed.map { device.prepare(threads: [$0]) }
-            }
+            batch += changed.map { device.prepare(threads: [$0]) }
             if let ringFrame {
                 if ringFirst { batch.insert(ringFrame, at: 0) } else { batch.append(ringFrame) }
             }

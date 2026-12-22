@@ -3,8 +3,7 @@ import Foundation
 /**
  Where Claude Code's hooks report to.
 
- A Unix domain socket at `~/.claude/openboard/hook.sock`, one JSON object per
- connection. Chosen over a TCP port for three reasons that all matter here: it cannot
+ A Unix domain socket (`AppPaths.socket`), one JSON object per connection. Chosen over a TCP port for three reasons that all matter here: it cannot
  be reached from off-host at all (the Node version needed an explicit non-local `Host`
  rejection to get the same property), it is protected by ordinary filesystem
  permissions, and it cannot collide with whatever else is listening on 4455.

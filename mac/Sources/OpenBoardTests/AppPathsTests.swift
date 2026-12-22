@@ -2,28 +2,19 @@ import Foundation
 import OpenBoardKit
 
 /**
- Where things live, and getting an existing installation there.
+ Where things live.
 
- The move out of `~/.claude/openboard` is the kind of change that is fine until it is
- catastrophic: a settings file that ends up in neither place, or a hook helper writing
+ Wrong is silent: a scratch run writing into the real installation, or a hook helper writing
  to a socket nobody is listening on — which does not error, it just makes the board
  stop updating for reasons no one can see.
  */
 func runAppPathsTests() {
-    func tempHome() -> URL {
-        let url = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("ob-home-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
-    }
-
     test("state and logs are separate, and named for this app") {
         let state = AppPaths.state(env: [:]).path
         let logs = AppPaths.logs(env: [:]).path
         expect(state.contains("Application Support/OpenBoard"), state)
         expect(logs.contains("Library/Logs/OpenBoard"), logs)
         expect(state != logs, "logs must be discardable without losing settings")
-        // The thing being moved away from.
         expect(!state.contains(".claude"), "state is still in Claude Code's directory")
         expect(!logs.contains(".claude"), "logs are still in Claude Code's directory")
     }
@@ -42,78 +33,6 @@ func runAppPathsTests() {
         // 104 bytes, and a path over it does not error — it truncates, and the helper
         // connects somewhere else entirely.
         expect(AppPaths.socket(env: [:]).path.utf8.count < 104, AppPaths.socket(env: [:]).path)
-    }
-
-    test("an existing installation is moved across, once") {
-        let home = tempHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let old = home.appendingPathComponent(".claude/openboard")
-        let new = home.appendingPathComponent("state")
-        let logs = home.appendingPathComponent("logs")
-        try? FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
-
-        try? Data("{\"scrollLines\":9}".utf8)
-            .write(to: old.appendingPathComponent("config.json"))
-        try? Data("old log\n".utf8).write(to: old.appendingPathComponent("app.log"))
-        // Node-era leftovers, whose purpose this app does not know.
-        try? Data("x".utf8).write(to: old.appendingPathComponent("watch.log"))
-
-        let moved = AppPaths.migrate(from: old, state: new, logs: logs)
-        expect(moved.contains("config.json"), "the settings did not move")
-        expect(moved.contains("app.log"), "the log did not move")
-
-        expect(
-            FileManager.default.fileExists(atPath: new.appendingPathComponent("config.json").path),
-            "config.json is not at the destination"
-        )
-        expect(
-            FileManager.default.fileExists(atPath: logs.appendingPathComponent("app.log").path),
-            "app.log went to the state directory instead of Logs"
-        )
-        // Moved, not copied: two copies of a settings file means editing one and
-        // reading the other, and nothing you change appears to take.
-        expect(
-            !FileManager.default.fileExists(atPath: old.appendingPathComponent("config.json").path),
-            "the old config.json is still there"
-        )
-        // Untouched, because sweeping up files whose purpose is not understood is how
-        // a migration destroys something.
-        expect(
-            FileManager.default.fileExists(atPath: old.appendingPathComponent("watch.log").path),
-            "an unrelated file was taken"
-        )
-    }
-
-    test("migrating twice never overwrites what is already there") {
-        let home = tempHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let old = home.appendingPathComponent(".claude/openboard")
-        let new = home.appendingPathComponent("state")
-        try? FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
-        try? FileManager.default.createDirectory(at: new, withIntermediateDirectories: true)
-
-        try? Data("old".utf8).write(to: old.appendingPathComponent("config.json"))
-        try? Data("current".utf8).write(to: new.appendingPathComponent("config.json"))
-
-        let moved = AppPaths.migrate(from: old, state: new, logs: new)
-        expect(moved.isEmpty, "a live config was overwritten by a stale one")
-        expectEqual(
-            try? String(contentsOf: new.appendingPathComponent("config.json"), encoding: .utf8),
-            "current"
-        )
-    }
-
-    test("a missing old directory is not an error") {
-        let home = tempHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        expectEqual(
-            AppPaths.migrate(
-                from: home.appendingPathComponent("nothing-here"),
-                state: home.appendingPathComponent("state"),
-                logs: home.appendingPathComponent("logs")
-            ),
-            []
-        )
     }
 
     test("the hook helper looks where the app actually listens") {
@@ -136,15 +55,10 @@ func runAppPathsTests() {
         }
 
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        for expected in [AppPaths.socket(env: [:]).path, AppPaths.legacyState(env: [:]).path + "/hook.sock"] {
-            // Compared as the suffix after the home directory, because the helper builds
-            // it from `homeDirectoryForCurrentUser` at runtime.
-            let relative = String(expected.dropFirst(home.count + 1))
-            expect(
-                source.contains(relative),
-                "the helper does not look in \(relative) — hooks would land nowhere"
-            )
-        }
+        // Compared as the suffix after the home directory, because the helper builds
+        // it from `homeDirectoryForCurrentUser` at runtime.
+        let relative = String(AppPaths.socket(env: [:]).path.dropFirst(home.count + 1))
+        expect(source.contains(relative), "the helper does not look in \(relative) — hooks would land nowhere")
         expect(source.contains("CLAUDE_CODE_SESSION_KIND"), "the helper must forward the session kind")
     }
 }
@@ -439,23 +353,6 @@ func runToolProgressTests() {
 func runHoldTests2() {
     test("attention is held by default") {
         expect(Preferences.default.holdAttention)
-    }
-
-    test("an old document's timeout is read as the decision it encoded") {
-        // Only a value that differs from the old shipped default is a decision. Almost
-        // every existing file says 900 because that is what was written on first
-        // launch — migrating those would hand the whole installed base the opposite of
-        // the new behaviour on the strength of a number nobody typed.
-        expectEqual(Preferences.merging(["attentionTimeoutSeconds": 900]).holdAttention, true)
-        expectEqual(Preferences.merging(["attentionTimeoutSeconds": 0]).holdAttention, true)
-        // Deliberately shortened, which is a request to keep expiring.
-        expectEqual(Preferences.merging(["attentionTimeoutSeconds": 120]).holdAttention, false)
-        // An explicit new setting wins over the legacy one, whatever it says.
-        expectEqual(
-            Preferences.merging(["attentionTimeoutSeconds": 900, "holdAttention": true])
-                .holdAttention,
-            true
-        )
     }
 
     test("the fixed net is the timeout that used to be configurable") {

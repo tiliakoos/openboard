@@ -38,12 +38,6 @@ func runClaudeDesktopTests() {
 
     // MARK: - stored configuration
 
-    test("the old default stored by every install becomes the new default") {
-        // Written by the app on every save, never chosen by anyone.
-        let merged = Preferences.merging(["entrypoints": ["claude-vscode", "cli"]])
-        expectEqual(Set(merged.entrypoints), Eligibility.defaultEntrypoints)
-    }
-
     test("a list someone actually chose is kept") {
         let merged = Preferences.merging(["entrypoints": ["cli"]])
         expectEqual(merged.entrypoints, ["cli"])

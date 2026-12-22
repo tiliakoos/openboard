@@ -135,38 +135,13 @@ extension EnvironmentValues {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /**
-     Move an older installation's files before anything reads them.
-
-     `BoardModel()` loads the configuration in its own initializer, so this has to
-     happen first — otherwise the app reads defaults out of an empty new directory and
-     then saves them over the file it was about to migrate, losing every setting at
-     exactly the moment it claimed to preserve them.
-
-     Two things make the order hold, and both are deliberate:
-
-     - `board` is `lazy`, so it is constructed on first *access* rather than during
-       `init`. A stored property with an initializer would have run before this line —
-       Swift initializes a subclass's own properties before `super.init()`.
-     - This is a static call, which is why it is legal here at all.
-
-     First access is from the scene body, long after the delegate exists.
-     */
-    /**
      Nothing has ever run here before.
 
-     Read in `init`, and it has to be: the answer is "does the config file exist", and
-     constructing `board` writes one. A moment later this is false for every install,
-     including the one that has never been set up.
+     Read as the delegate is made, and it has to be: the answer is "does the config file
+     exist", and constructing `board` writes one. That is why `board` is lazy. A moment
+     later this is false for every install, including the one never set up.
      */
-    let isFirstLaunch: Bool
-
-    override init() {
-        isFirstLaunch = !FileManager.default.fileExists(atPath: PreferencesStore.url().path)
-        AppPaths.migrateIfNeeded().forEach { name in
-            Log.write("migrated \(name) out of ~/.claude/openboard")
-        }
-        super.init()
-    }
+    let isFirstLaunch = !FileManager.default.fileExists(atPath: PreferencesStore.url().path)
 
     lazy var board = BoardModel()
     let battery = BatteryMonitor()

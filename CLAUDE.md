@@ -176,8 +176,7 @@ is what makes the suite possible at all.
   keys; Hermes is described, and the app hands over text rather than editing its config.
 - **Paths: `AppPaths.swift` is the authority.** State, calibration, registry and the
   socket live in `~/Library/Application Support/OpenBoard/`; logs in
-  `~/Library/Logs/OpenBoard/app.log`. `~/.claude/openboard/` is a legacy fallback only —
-  some older docstrings still name it. `OPENBOARD_HOME` overrides everything, which is how
+  `~/Library/Logs/OpenBoard/app.log`. `OPENBOARD_HOME` overrides everything, which is how
   tests and scratch runs stay self-contained.
 
 ### Vendored code

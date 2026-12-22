@@ -271,12 +271,7 @@ test("a missing or malformed record parses as nil, never as a guess") {
 test("OPENBOARD_HOME redirects the state directory") {
     let dir = Calibration.defaultStateDirectory(env: ["OPENBOARD_HOME": "/tmp/ob-test"])
     expect(dir.path == "/tmp/ob-test")
-    // A deliberate divergence from the Node version, and the one place this port does
-    // not follow it. `~/.claude/openboard` is Claude Code's directory; for something
-    // other people install, its own data belongs in its own folder. An existing
-    // installation is moved across on first launch — see AppPaths.
     expect(Calibration.defaultStateDirectory(env: [:]).path.hasSuffix("Application Support/OpenBoard"))
-    expect(AppPaths.legacyState(env: [:]).path.hasSuffix(".claude/openboard"))
 }
 
 }
