@@ -121,11 +121,10 @@ func runFocusITerm2Tests() {
         expect(actions.contains("current session of current window"))
     }
 
-    test("hasLanded guards both Terminal and iTerm2 checks on the app already running") {
-        // Without this, polling hasLanded during confirmFrontmost's retry loop can
-        // launch Terminal for an iTerm2-only user, or vice versa — up to ~19 times
-        // before the 1.5s timeout, per confirmFrontmost's 0.08s poll interval.
-        expect(actions.contains("Focus.isRunning(bundleID: \"com.apple.Terminal\")"))
-        expect(actions.contains("Focus.isRunning(bundleID: \"com.googlecode.iterm2\")"))
+    test("hasLanded only asks the terminal that is in front") {
+        // The keystroke goes to the app in front, whatever tab a terminal behind it shows —
+        // and an app that is in front is running, so asking cannot launch one.
+        expect(actions.contains("front == \"com.apple.Terminal\""))
+        expect(actions.contains("front == \"com.googlecode.iterm2\""))
     }
 }
