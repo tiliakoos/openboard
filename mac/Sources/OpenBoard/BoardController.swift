@@ -2314,7 +2314,8 @@ final class BoardController: ObservableObject {
             boardChanged = true
         }
         if rebalanceBoard() { boardChanged = true }
-        if boardChanged { publish() }
+        // A finished session's half hour on the off-board list ends with no event either.
+        if boardChanged || model.offBoard.map(\.sessionID) != offBoard().map(\.sessionID) { publish() }
     }
 
     /// What the ring and auto-off read: every key, and any session waiting off the board

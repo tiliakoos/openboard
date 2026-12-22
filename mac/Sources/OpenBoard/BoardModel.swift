@@ -68,9 +68,36 @@ final class BoardModel: ObservableObject {
     /// Fun mode, which owns the whole pad rather than just the ring.
     @Published var funModeRunning = false
 
-    /// Sessions blocked on a human, in slot order. Drives the popover's orange row
-    /// and the status item's color — one source, so they cannot drift apart.
-    var blocked: [SlotView] { slots.filter { $0.state?.isAttention == true } }
+    /**
+     What the menu bar shows, in order.
+
+     With the pad, its six keys. Without it there are no keys to run out of, so every
+     session is here: those on the board and those waiting for a key, in T3's order.
+     */
+    var shown: [SlotView] {
+        guard !device.isUsable else { return slots }
+        let all = slots.filter(\.isLive) + offBoard.filter(\.isShownWithoutPad)
+        return all.enumerated().sorted { a, b in
+            let (x, y) = (a.element.sidebar?.index ?? .max, b.element.sidebar?.index ?? .max)
+            return x != y ? x < y : a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// What the menu bar lists below those.
+    var notShown: [SlotView] {
+        device.isUsable ? offBoard : offBoard.filter { !$0.isShownWithoutPad }
+    }
+
+    /// One per mark on the menu bar icon: never fewer than six, so a quiet board does not
+    /// shrink, and more only without the pad.
+    var marks: [SlotView] {
+        let shown = shown
+        let free = max(0, BoardLayout.slotCount - shown.count)
+        return shown + Array(repeating: SlotView(slot: 0), count: free)
+    }
+
+    /// Sessions blocked on a human, in the order shown. Drives the popover's orange row.
+    var blocked: [SlotView] { shown.filter { $0.state?.isAttention == true } }
 
     /// Whether a person has actually confirmed the key order, as opposed to the board
     /// running on the layout every pad so far has reported.

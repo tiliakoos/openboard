@@ -8,7 +8,8 @@ import OpenBoardKit
  is reachable, so the menu bar is still a status board away from the desk. Three things
  are read from it, each on its own channel:
 
- - **Colour** is a session's state, exactly as on its key. A hollow mark is a free slot.
+ - **Colour** is a session's state, exactly as on its key. A hollow mark is no session:
+   there are always six marks, and more only without the pad (`BoardModel.marks`).
  - **Shape** is the pad. Square marks in a squared frame mean the pad is live; round
    marks in a capsule mean it is away, asleep or refused. The pad sleeps dozens of times
    a day, so this is the one signal that must not change the item's width.
@@ -34,7 +35,7 @@ enum StatusItemImage {
     /// Larger than a session mark: one alone at 6pt reads as a speck of dust.
     private static let foldedDot: CGFloat = 8
 
-    /// One mark per slot, in board order, or one folded mark — see `StatusIcon`.
+    /// One mark per slot, in the order given, or one folded mark — see `StatusIcon`.
     static func make(
         slots: [SlotView], padLive: Bool, collapse: IconCollapse = .expanded, now: Date = Date()
     ) -> NSImage {

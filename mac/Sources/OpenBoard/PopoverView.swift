@@ -4,9 +4,10 @@ import SwiftUI
 /**
  The menu bar popover.
 
- Section order is an order of urgency: anything blocked on you, then the six sessions,
+ Section order is an order of urgency: anything blocked on you, then the sessions,
  then the sessions without a key, then the commands. 376pt wide; a long chat title
- truncates rather than widening it, and only the off-board list scrolls.
+ truncates rather than widening it. The off-board list scrolls, and so do the sessions
+ past `scrollsPast`.
 
  The action keys are not drawn here. What a key does is in Settings, on the picture of
  the pad, and repeating it in a menu opened a hundred times a day was space spent on
@@ -16,9 +17,9 @@ import SwiftUI
 
  The sessions are not the board: they come from hooks and the process table, jumping to
  one is AppleScript or the cmux socket, and none of that needs the pad. So when the pad
- is away or asleep this is a plain list of sessions — no key numbers, no free keys, and
- nothing said about hardware, because being away is the pad's ordinary state and not a
- fault. Only a real fault (`DeviceStatus.isFault`) gets a banner.
+ is away or asleep this is a plain list of every session, however many — no key numbers,
+ no free keys, and nothing said about hardware, because being away is the pad's ordinary
+ state and not a fault. Only a real fault (`DeviceStatus.isFault`) gets a banner.
  */
 struct PopoverView: View {
     @EnvironmentObject private var board: BoardModel
@@ -71,8 +72,8 @@ struct PopoverView: View {
                 // Deliberately *not* a ScrollView. Inside a MenuBarExtra window it is
                 // proposed no height and collapses to nothing — which is exactly how the
                 // session list came to be invisible while the commands below it rendered
-                // fine. The content is at most six rows plus a capped list, so it has a
-                // known height and never needs to scroll.
+                // fine. Both lists that can grow are capped and scroll inside themselves,
+                // so the content has a known height.
                 if board.device.isFault {
                     divider
                     DeviceDownBanner(
@@ -90,7 +91,7 @@ struct PopoverView: View {
                     if !board.blocked.isEmpty { blockedRow }
                     sessions
                 }
-                if !board.offBoard.isEmpty {
+                if !board.notShown.isEmpty {
                     divider
                     offBoardSessions
                 }
@@ -144,7 +145,7 @@ struct PopoverView: View {
         // `isOccupied` means "holds a session record", which stays true after the
         // session ends — so this counted five with three of them closed. It is the
         // running ones.
-        let live = board.slots.filter(\.isLive).count
+        let live = board.shown.filter(\.isLive).count
         let blocked = board.blocked.count
         guard live > 0 else { return Text("No sessions") }
         let count = Text("\(live) session\(live == 1 ? "" : "s")")
@@ -185,9 +186,8 @@ struct PopoverView: View {
     /**
      The one thing worth doing the moment the popover opens.
 
-     `blocked` is filtered from `slots`, which `occupancy()` builds in slot order — so
-     `first` is the lowest-numbered blocked key, and with several waiting this goes to
-     the one whose key is furthest left rather than to whichever asked most recently.
+     `blocked` is in the order the rows are — so with several waiting this goes to the
+     topmost, the key furthest left, rather than to whichever asked most recently.
      Pressing again gets the next one, because answering the first drops it off the list.
 
      The row has drawn a ⏎ since it existed and nothing was bound to it: an affordance
@@ -196,7 +196,7 @@ struct PopoverView: View {
      */
     private var blockedRow: some View {
         Button {
-            if let first = board.blocked.first { commands.jump(first.slot) }
+            if let first = board.blocked.first { jump(to: first) }
         } label: {
             HStack(spacing: 10) {
                 Circle()
@@ -256,8 +256,8 @@ struct PopoverView: View {
 
     /// What the list shows. With the pad, every agent key, free ones included: a free
     /// key is a real thing on the desk. Without it there are no keys, only sessions —
-    /// the running ones, which is what the header counts and the icon folds on.
-    private var rows: [SlotView] { padLive ? agentKeys : agentKeys.filter(\.isLive) }
+    /// every running one, which is what the header counts and the icon draws.
+    private var rows: [SlotView] { padLive ? agentKeys : board.shown }
 
     private var sessions: some View {
         let rows = rows
@@ -346,31 +346,35 @@ struct PopoverView: View {
      Every active session without a key, across every harness: running, asking for you,
      or finished in the last half hour (`SessionRegistry.isWorthListing`), plus any taken
      off by hand (`SessionRegistry.listedWaiting`) — those waiting for a key, and those only
-     seen listed. Put one on a key from here, and whatever held
-     the key comes off; or dismiss it until its next turn.
+     seen listed. Put one on a key from here, in place of another if none is free; or
+     dismiss it until its next turn. Without the pad most of these are in the list above,
+     which leaves the ones taken off by hand.
 
-     The one ScrollView in this window, and given an explicit height for exactly the reason
+     A ScrollView given an explicit height, like the one above, for exactly the reason
      the rest of it has none: proposed no height inside a MenuBarExtra window, it collapses
      to nothing. Four rows show; more scroll.
      */
     private var offBoardSessions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionLabel("\(padLive ? "Not on a key" : "More") · \(board.offBoard.count)")
+            SectionLabel("\(padLive ? "Not on a key" : "More") · \(board.notShown.count)")
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(board.offBoard, id: \.sessionID) { session in
+                    ForEach(board.notShown) { session in
                         OffBoardRow(
                             session: session,
-                            keys: agentKeys,
+                            // Something has to come off only when there is a pad and it is full.
+                            replaceable: padLive && !agentKeys.contains { !$0.isOccupied }
+                                ? agentKeys : [],
                             padLive: padLive,
                             jump: { session.sessionID.map(commands.jumpToSession) },
-                            assign: { slot in session.sessionID.map { commands.assign($0, slot) } },
+                            putBack: { session.sessionID.map(commands.putBack) },
+                            replace: { slot in session.sessionID.map { commands.assign($0, slot) } },
                             dismiss: { session.sessionID.map(commands.dismiss) }
                         )
                     }
                 }
             }
-            .frame(height: CGFloat(min(board.offBoard.count, 4)) * OffBoardRow.height)
+            .frame(height: CGFloat(min(board.notShown.count, 4)) * OffBoardRow.height)
         }
         .padding(.horizontal, 8)
         .padding(.top, 8)
@@ -580,16 +584,17 @@ struct SessionRow: View {
  A session without a key.
 
  The same two lines as a key's row, without the key number. On hover the state badge gives
- way to a menu of the keys to put it on, each naming what it would replace — the same
- "replace rather than reflow" rule as the key rows.
+ way to a button that puts it back — with every key taken, a menu of what it could
+ replace. The same "replace rather than reflow" rule as the key rows.
  */
 struct OffBoardRow: View {
     let session: SlotView
-    let keys: [SlotView]
-    /// Whether the places it can be put are keys, or just the six the menu bar shows.
+    /// The keys it could take, when none is free. Empty when it can simply be put back.
+    let replaceable: [SlotView]
     let padLive: Bool
     var jump: () -> Void = {}
-    var assign: (Int) -> Void = { _ in }
+    var putBack: () -> Void = {}
+    var replace: (Int) -> Void = { _ in }
     var dismiss: () -> Void = {}
     @State private var hovering = false
 
@@ -605,30 +610,38 @@ struct OffBoardRow: View {
             // Hidden rather than removed: opening the menu moves the pointer off the row,
             // and removing its button then would pull the menu out from under the click.
             HStack(spacing: 0) {
-                Menu {
-                    if let free = keys.first(where: { !$0.isOccupied }) {
-                        Button(padLive ? "Key \(free.slot) (free)" : "Show in the menu bar") {
-                            assign(free.slot)
-                        }
+                if replaceable.isEmpty {
+                    Button {
+                        hovering = false
+                        putBack()
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 7)
+                            .contentShape(.rect)
                     }
-                    ForEach(keys.filter(\.isOccupied)) { key in
-                        let name = key.title ?? "Untitled chat"
-                        Button(padLive ? "Key \(key.slot) · replace \(name)" : "Replace \(name)") {
-                            assign(key.slot)
+                    .buttonStyle(.plain)
+                    .help(padLive
+                        ? "Put this session on the free key."
+                        : "Show this session in the menu bar.")
+                } else {
+                    Menu {
+                        ForEach(replaceable) { key in
+                            Button("Replace \(key.title ?? "Untitled chat")") { replace(key.slot) }
                         }
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
                     }
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .padding(.horizontal, 5)
+                    .help("Put this session on a key. The one you pick comes off the board.")
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .padding(.horizontal, 5)
-                .help(padLive
-                    ? "Put this session on a key. Whatever is on that key comes off the board."
-                    : "Show this session in the menu bar. Whatever it replaces moves down here.")
 
                 Button {
                     // The next row slides up under the pointer, as on the key rows.
