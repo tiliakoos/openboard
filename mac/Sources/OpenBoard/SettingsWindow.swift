@@ -285,8 +285,6 @@ struct BoardPane: View {
     /// it, and hides the fact that the board is the thing to click.
     @State private var selected: String?
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 7), count: 4)
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -478,21 +476,6 @@ struct BoardPane: View {
             ))
             .frame(width: 11, height: 11)
             .padding(11)
-    }
-}
-
-/// Which corner a case screw sits in.
-enum Screw: CaseIterable, Hashable {
-    case topLeading, topTrailing, bottomLeading, bottomTrailing
-    static var corners: [Screw] { allCases }
-
-    var alignment: Alignment {
-        switch self {
-        case .topLeading: .topLeading
-        case .topTrailing: .topTrailing
-        case .bottomLeading: .bottomLeading
-        case .bottomTrailing: .bottomTrailing
-        }
     }
 }
 

@@ -896,20 +896,6 @@ struct DeviceDownBanner: View {
 
 // MARK: - button styles
 
-struct GhostButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 11.5, weight: .medium))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(.white.opacity(configuration.isPressed ? 0.2 : 0.1), in: .rect(cornerRadius: 6))
-    }
-}
-
-// PrimaryButtonStyle drew its own filled capsule in the accent color. `.glassProminent`
-// is the system's version of the same idea and picks up the material, the press state
-// and the accent without reimplementing any of it.
-
 struct HoverRowStyle: ButtonStyle {
     /// Follows the system highlight rather than a fixed grey. See `SystemColors`.
     var tint: Color = SystemColors.hover

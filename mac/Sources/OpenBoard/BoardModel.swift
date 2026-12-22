@@ -163,13 +163,10 @@ final class BoardModel: ObservableObject {
     var settings: Preferences {
         var next = preferences
         for (state, appearance) in appearances { next.setAppearance(appearance, for: state) }
-        // Every action key, including ones explicitly cleared — an unassigned key has
-        // to persist as unassigned rather than falling back to its default.
         // Every action key, including ones explicitly cleared — an unassigned key must
         // persist *as* unassigned or it reverts to its default on the next launch.
         var keys: [String: KeyAction?] = [:]
         for cell in BoardLayout.cells where cell.isAction || cell.isAgent { keys[cell.id] = actions[cell.id] }
-        keys["ENC"] = actions["ENC"]
         next.actionKeys = keys
         next.caps = caps
         next.snippets = snippets
@@ -299,9 +296,6 @@ struct SlotView: Identifiable, Equatable {
     var isPinned: Bool = false
     /// Off the board: taken off by hand, and not put back by itself.
     var isHeld: Bool = false
-    /// Off the board: only seen listed (a T3 thread, a desktop or Cursor chat), never
-    /// reported, so it is never put on a key by itself.
-    var isListed: Bool = false
     /// Nil for a session that is not a T3 thread.
     var sidebar: SidebarPlace?
 
@@ -325,13 +319,6 @@ struct SlotView: Identifiable, Equatable {
     var swatch: Color {
         guard let appearance, appearance.effect != .off else { return Color.secondary.opacity(0.28) }
         return Color(appearance.color)
-    }
-
-    /// Brightness reads as opacity in the menu bar: the dot is small enough that a
-    /// dim color and a bright one are otherwise indistinguishable.
-    var menuBarOpacity: Double {
-        guard let appearance, appearance.effect != .off else { return 0.30 }
-        return 0.45 + 0.55 * appearance.brightness
     }
 
     /// The second line, beside the origin badge: the project, brighter than the rest

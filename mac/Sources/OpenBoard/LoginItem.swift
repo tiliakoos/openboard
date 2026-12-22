@@ -1,6 +1,5 @@
 import Foundation
 import ServiceManagement
-import OpenBoardKit
 
 /**
  Start at login.

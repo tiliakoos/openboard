@@ -59,10 +59,7 @@ final class BoardController: ObservableObject {
     /// Accumulated so one turn logs one line rather than one per tick.
     private var scrolledLines = 0
     private var scrollSummary: Task<Void, Never>?
-    /// Raw capture, for discovering what an unmapped control actually emits.
     private var joystick = Joystick()
-    private var captureUntil: Date?
-    private var captureCount = 0
     private var deviceIsOpen = false
     /// Last logged values, so a 10s poll does not fill the log with "still fine".
     private var lastOpenLog: String?
@@ -453,7 +450,6 @@ final class BoardController: ObservableObject {
     private func applyPreferences() {
         let prefs = model.preferences
         dispatcher.actions = model.actions
-        dispatcher.encoderClick = model.actions["ENC"]
         dispatcher.scrollLines = prefs.scrollLines
         dispatcher.clockwiseScrollsUp = prefs.encoder.clockwiseScrollsUp
         pushToTalk.maxHoldSeconds = prefs.maxHoldSeconds
@@ -2930,7 +2926,6 @@ final class BoardController: ObservableObject {
             isNamed: title != nil,
             cwd: cwd,
             emitting: Viewing.appearance(state, isFocused: false, from: model.appearances),
-            isListed: true,
             sidebar: t3Places[sessionID]
         )
     }

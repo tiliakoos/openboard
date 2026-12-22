@@ -85,8 +85,4 @@ enum SystemColors {
     static var selectedRow: Color {
         hasCustomHighlight ? highlight : Color(nsColor: .selectedContentBackgroundColor)
     }
-
-    /// The standard selected-row fill, which already follows the accent and adapts to
-    /// whether the window is key.
-    static var selection: Color { Color(nsColor: .selectedContentBackgroundColor) }
 }

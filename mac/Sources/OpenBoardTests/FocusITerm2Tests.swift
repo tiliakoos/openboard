@@ -1,5 +1,4 @@
 import Foundation
-import OpenBoardKit
 
 /**
  iTerm2 press-to-jump, checked the same way `runSuiteWiringTests` and

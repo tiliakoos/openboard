@@ -65,33 +65,6 @@ enum VSCodeWindows {
         return string(window, kAXTitleAttribute)
     }
 
-    /**
-     Bring the window whose title contains `needle` to the front.
-
-     Deliberately narrow: it raises a window that already exists and never opens
-     anything. A miss returns false and leaves the screen exactly as it was, which is
-     what lets the caller fall back to activating the app rather than guessing.
-
-     `AXRaise` orders the window within its app; the app itself still has to be
-     activated, or a raised window sits behind whatever you were using.
-     */
-    @discardableResult
-    static func raise(titleContaining needle: String) -> Bool {
-        guard !needle.isEmpty, let application else { return false }
-        guard let windows = element(application, kAXWindowsAttribute, as: [AXUIElement].self)
-        else { return false }
-
-        for window in windows where string(window, kAXTitleAttribute)?.contains(needle) == true {
-            guard AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success
-            else { continue }
-            NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-                .first?
-                .activate()
-            return true
-        }
-        return false
-    }
-
     // MARK: - plumbing
 
     private static var application: AXUIElement? {
@@ -120,12 +93,6 @@ enum VSCodeWindows {
               CFGetTypeID(value) == AXUIElementGetTypeID()
         else { return nil }
         return (value as! AXUIElement)
-    }
-
-    private static func element<T>(
-        _ parent: AXUIElement, _ name: String, as type: T.Type
-    ) -> T? {
-        attribute(parent, name) as? T
     }
 
     private static func string(_ element: AXUIElement, _ name: String) -> String? {

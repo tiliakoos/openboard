@@ -69,7 +69,6 @@ struct OpenBoardApp: App {
 /// reference to it.
 struct BoardCommands: Sendable {
     var sync: @MainActor () -> Void = {}
-    var forgetAll: @MainActor () -> Void = {}
     var playShow: @MainActor (String) -> Void = { _ in }
     var jump: @MainActor (Int) -> Void = { _ in }
     /// Called after any edit in the settings window: every change saves immediately
@@ -195,7 +194,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
      */
     lazy var commands: BoardCommands = BoardCommands(
         sync: { [weak self] in self?.controller?.sync() },
-        forgetAll: { [weak self] in self?.controller?.forgetAllSessions() },
         playShow: { [weak self] name in
             guard let show = Shows.show(named: name) else { return }
             self?.controller?.play(show: show)

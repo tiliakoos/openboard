@@ -47,25 +47,6 @@ import SwiftUI
  */
 extension View {
     /**
-     A grouping container: a section card, a row block, a popover surface.
-
-     `.regular` rather than `.clear` deliberately. Clear is for glass over media, where
-     the point is to see the picture through it, and it needs a dimming layer underneath
-     to stay legible. Every surface here has text on it.
-     */
-    @ViewBuilder
-    func glassCard(cornerRadius: CGFloat = 12) -> some View {
-        if #available(macOS 26.0, *) {
-            glassEffect(.regular, in: .rect(cornerRadius: cornerRadius, style: .continuous))
-        } else {
-            background(
-                .quaternary.opacity(0.3),
-                in: .rect(cornerRadius: cornerRadius, style: .continuous)
-            )
-        }
-    }
-
-    /**
      A control that reacts to the pointer.
 
      `interactive()` is what makes the material respond to a press rather than sitting

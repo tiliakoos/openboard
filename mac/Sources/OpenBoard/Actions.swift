@@ -16,7 +16,6 @@ enum Actions {
         let ok: Bool
         let detail: String
 
-        static let done = Result(ok: true, detail: "")
         static func failed(_ detail: String) -> Result { Result(ok: false, detail: detail) }
     }
 
@@ -188,10 +187,10 @@ enum Actions {
     // MARK: - push to talk
 
     /**
-     Hold space down, and release it.
+     Hold a chord down, and release it.
 
      **This is the dangerous one.** `keyDown` is OS-level state that outlives this
-     process: crash or quit between the two and space is logically held forever,
+     process: crash or quit between the two and the key is logically held forever,
      silently corrupting every keystroke on the machine until the user works out what
      happened. That is why `tapVoice` is the default and why the caller pairs every
      hold with a timer and a release on termination.
@@ -199,12 +198,6 @@ enum Actions {
      `CGEvent` rather than System Events, so the release does not depend on a
      subprocess launching successfully at exactly the moment things are going wrong.
      */
-    @discardableResult
-    static func holdSpace(down: Bool) -> Result {
-        hold(.space, down: down)
-    }
-
-    /// Hold or release any chord. Everything said of `holdSpace` applies.
     @discardableResult
     static func hold(_ shortcut: Shortcut, down: Bool) -> Result {
         guard let event = CGEvent(

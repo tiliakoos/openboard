@@ -1,5 +1,4 @@
 import Foundation
-import OpenBoardKit
 
 /**
  Selection follows the system, not a brand palette.
