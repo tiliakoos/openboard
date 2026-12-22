@@ -405,10 +405,7 @@ enum Actions {
      - **Terminal or iTerm2** compares the frontmost tab's (or session's) tty. Exact.
        `SlotView` does not say which of the two hosts the session — `Focus.raise` does
        not need to know either, per its own tty-exact-match fallback — so this asks
-       Terminal first and, if that does not match, iTerm2. Each is only asked if it is
-       already running: guarded the same way `Focus.focusTerminal`/`focusITerm2` are,
-       so polling this during `confirmFrontmost`'s retry loop cannot launch an app the
-       session was never hosted in.
+       whichever of the two is in front.
      - **cmux** requires two things: that cmux is the frontmost *application*, which is
        what decides where the keystroke goes, and that the surface cmux has focused
        within itself is this session's. Exact, and the only branch that needs no
@@ -468,7 +465,11 @@ enum Actions {
         // Skipped for a session known to be in iTerm2, for the reason `Focus.raise`
         // gives: this is polled, so it would be up to nineteen Apple events to an app
         // the session is not in.
-        if target.origin != .iterm2, Focus.isRunning(bundleID: "com.apple.Terminal") {
+        //
+        // The app has to be the one in front, for the reason the cmux branch gives: a
+        // terminal's own front window says nothing about where the keystroke goes.
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        if target.origin != .iterm2, front == "com.apple.Terminal" {
             let result = run("""
             tell application "Terminal"
               repeat with w from 1 to count of windows
@@ -480,7 +481,7 @@ enum Actions {
             if result.ok && result.detail == wanted { return true }
         }
 
-        if Focus.isRunning(bundleID: "com.googlecode.iterm2") {
+        if front == "com.googlecode.iterm2" {
             let result = run("""
             tell application "iTerm2"
               return tty of current session of current window
