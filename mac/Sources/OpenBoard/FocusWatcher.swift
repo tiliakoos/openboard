@@ -112,8 +112,14 @@ final class FocusWatcher {
         guard pollTask == nil else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                guard let self, let frontmost = Self.readableFrontmost else { break }
-                self.publish(await Self.surface(of: frontmost))
+                var surface = FocusedSurface.elsewhere
+                if let frontmost = Self.readableFrontmost {
+                    surface = await Self.surface(of: frontmost)
+                }
+                // Cancelled while asking: another app is in front, and publishing this
+                // answer now would leave its key breathing for a window you have left.
+                guard let self, !Task.isCancelled else { return }
+                self.publish(surface)
                 // Only a tab switch can change this without an activation
                 // notification, so a slow poll is enough.
                 try? await Task.sleep(for: .seconds(1))
