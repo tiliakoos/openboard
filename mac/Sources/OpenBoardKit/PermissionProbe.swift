@@ -192,17 +192,7 @@ public enum PermissionProbe {
     /// `ps` fallback for a non-GUI holder (`sudo` in a terminal is the common one) —
     /// `NSRunningApplication` only knows about apps with a UI session.
     private static func processName(forPID pid: Int) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-o", "comm=", "-p", String(pid)]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        try? process.run()
-        process.waitUntilExit()
-        let raw = String(
-            data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8
-        )?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let raw = Subprocess.run("/bin/ps", ["-o", "comm=", "-p", String(pid)], timeout: 2).trimmed
         guard !raw.isEmpty else { return nil }
         return raw.split(separator: "/").last.map(String.init)
     }

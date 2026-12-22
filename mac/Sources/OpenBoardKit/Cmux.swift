@@ -376,49 +376,11 @@ public enum Cmux {
      Run the CLI and read its stdout. Empty on any failure, of which "cmux is not
      running" is the ordinary case rather than an error worth surfacing.
 
-     ## Why not `waitUntilExit`
-
-     `Process.waitUntilExit()` runs the main run loop while it waits, which re-enters
-     queued work — the reentrancy that once killed this app at launch, documented at
-     length in `ProcessAncestry.defaultParentOf`. A semaphore signalled from the
-     termination handler waits just as thoroughly and runs nothing. The handler fires on
-     a background queue, so blocking here cannot deadlock against it.
-
      The timeout is not tuning: the socket is local and answers in milliseconds, so it
      only exists so that a wedged CLI costs a stale reading rather than a frozen board.
      */
     private static func output(_ cli: String, _ arguments: [String]) -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: cli)
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        let exited = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in exited.signal() }
-        do { try process.run() } catch { return "" }
-        // Read on a background queue, still before waiting for exit: `top` prints
-        // more than a pipe buffer holds on a busy machine, and waiting first would
-        // deadlock against a full pipe. The read itself has no timeout of its own,
-        // though — a wedged CLI that keeps its stdout open would park this thread,
-        // and some callers are the main actor. So the timeout covers the read too.
-        final class Box: @unchecked Sendable { var data = Data() }
-        let box = Box()
-        let read = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            box.data = pipe.fileHandleForReading.readDataToEndOfFile()
-            read.signal()
-        }
-        guard read.wait(timeout: .now() + 3) == .success else {
-            // Ending the process is what unblocks the reader thread; without it the
-            // wedged read would leak a thread per call.
-            process.terminate()
-            return ""
-        }
-        // A timeout here leaves the process running, and `terminationStatus` on a
-        // running process raises rather than returning.
-        guard exited.wait(timeout: .now() + 3) == .success,
-              process.terminationStatus == 0 else { return "" }
-        return String(data: box.data, encoding: .utf8) ?? ""
+        let output = Subprocess.run(cli, arguments, timeout: 3)
+        return output.ok ? output.text : ""
     }
 }

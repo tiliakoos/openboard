@@ -493,22 +493,9 @@ enum Focus {
     }
 
     private static func run(_ script: String, forApp app: String = "Terminal") -> ScriptResult {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script]
-        let output = Pipe()
-        let errors = Pipe()
-        process.standardOutput = output
-        process.standardError = errors
-        do { try process.run() } catch { return .failure(error.localizedDescription) }
-        process.waitUntilExit()
-
-        let text = String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard process.terminationStatus == 0 else {
-            let detail = String(
-                data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8
-            )?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "unknown"
+        let output = Subprocess.appleScript(script)
+        guard output.ok else {
+            let detail = output.error.trimmingCharacters(in: .whitespacesAndNewlines)
             // -1743 is a refused Apple event: Automation has not been granted. Named
             // rather than passed through as a number, because the fix is specific —
             // and named for whichever app refused it, not hardcoded to Terminal, now
@@ -518,6 +505,6 @@ enum Focus {
             }
             return .failure(detail)
         }
-        return .success(text)
+        return .success(output.trimmed)
     }
 }

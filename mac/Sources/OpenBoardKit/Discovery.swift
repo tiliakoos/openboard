@@ -71,7 +71,7 @@ public enum Discovery {
 
     /// Live interactive sessions, newest process last.
     public static func runningSessions() -> [Found] {
-        parse(ps: shell("/bin/ps", ["-axo", "pid=,tty=,command="]))
+        parse(ps: Subprocess.run("/bin/ps", ["-axo", "pid=,tty=,command="], timeout: 5).text)
             .map { Found(pid: $0.pid, tty: $0.tty, cwd: workingDirectory(of: $0.pid), entrypoint: $0.entrypoint) }
     }
 
@@ -162,26 +162,13 @@ public enum Discovery {
 
     /// A process's cwd, so the board can name the project.
     private static func workingDirectory(of pid: Int) -> String? {
-        let output = shell("/usr/sbin/lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"])
+        let output = Subprocess.run(
+            "/usr/sbin/lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], timeout: 5
+        ).text
         for line in output.split(separator: "\n") where line.hasPrefix("n") {
             return String(line.dropFirst())
         }
         return nil
-    }
-
-    private static func shell(_ path: String, _ arguments: [String]) -> String {
-        guard FileManager.default.isExecutableFile(atPath: path) else { return "" }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        // Read before waiting: a large listing can fill the pipe buffer and deadlock.
-        do { try process.run() } catch { return "" }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return String(data: data, encoding: .utf8) ?? ""
     }
 }
 

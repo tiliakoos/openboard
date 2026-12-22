@@ -196,21 +196,9 @@ final class FocusWatcher {
                   end repeat
                 end tell
                 """
-                let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-                process.arguments = ["-e", script]
-                let pipe = Pipe()
-                process.standardOutput = pipe
-                process.standardError = FileHandle.nullDevice
-                do { try process.run() } catch {
-                    continuation.resume(returning: nil); return
-                }
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                let output = String(data: data, encoding: .utf8)?
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let output = Subprocess.appleScript(script).trimmed
                 continuation.resume(
-                    returning: (output?.hasPrefix("/dev/") == true) ? output : nil
+                    returning: output.hasPrefix("/dev/") ? output : nil
                 )
             }
         }
@@ -252,19 +240,7 @@ enum TerminalTitles {
                   return out
                 end tell
                 """
-                let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-                process.arguments = ["-e", script]
-                let pipe = Pipe()
-                process.standardOutput = pipe
-                process.standardError = FileHandle.nullDevice
-                do { try process.run() } catch {
-                    continuation.resume(returning: [:]); return
-                }
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                let text = String(data: data, encoding: .utf8) ?? ""
-                continuation.resume(returning: TerminalTitle.parse(text))
+                continuation.resume(returning: TerminalTitle.parse(Subprocess.appleScript(script).text))
             }
         }
     }

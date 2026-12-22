@@ -2087,17 +2087,7 @@ final class BoardController: ObservableObject {
     /// The tty of a live process, so a key can raise the right tab later. Captured at
     /// claim time because `ps` cannot resolve one for a dead pid.
     private static func tty(forPID pid: Int) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-o", "tty=", "-p", String(pid)]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        try? process.run()
-        process.waitUntilExit()
-        let raw = String(
-            data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8
-        )?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let raw = Subprocess.run("/bin/ps", ["-o", "tty=", "-p", String(pid)], timeout: 2).trimmed
         // "??" means no controlling terminal — normal for an extension-hosted session.
         guard !raw.isEmpty, raw != "??" else { return nil }
         return raw.hasPrefix("/dev/") ? raw : "/dev/\(raw)"

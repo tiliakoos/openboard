@@ -96,15 +96,9 @@ public enum DeviceDiagnostics {
     }
 
     public static func systemProfilerReport() -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
-        process.arguments = ["SPBluetoothDataType", "-detailLevel", "basic"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return String(data: data, encoding: .utf8)
+        let output = Subprocess.run(
+            "/usr/sbin/system_profiler", ["SPBluetoothDataType", "-detailLevel", "basic"], timeout: 30
+        )
+        return output.text.isEmpty ? nil : output.text
     }
 }

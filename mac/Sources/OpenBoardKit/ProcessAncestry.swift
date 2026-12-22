@@ -89,42 +89,9 @@ public enum ProcessAncestry {
         return .unknown
     }
 
-    /**
-     `ps` for one process: its parent and its executable path.
-
-     ## Why this does not call `waitUntilExit`
-
-     `Process.waitUntilExit()` on the main thread **runs the main run loop** while it
-     waits. This is called from inside `SessionRegistry.reconnect`, which is a mutating
-     method on a stored property — so the run loop drained a queued `paint()`, `paint()`
-     took a second mutating access to the same registry, and Swift's exclusivity
-     checking aborted the process. The app died at launch, intermittently, depending on
-     whether a repaint happened to be queued.
-
-     A semaphore signalled from the termination handler waits just as thoroughly and
-     runs nothing while it does. The handler fires on a background queue, so blocking
-     the main thread here cannot deadlock against it.
-
-     The wait is nearly instant regardless: `readDataToEndOfFile` above has already
-     blocked until `ps` closed its output. The timeout only exists so that a `ps` that
-     somehow never exits costs a stale reading instead of a frozen board.
-     */
+    /// `ps` for one process: its parent and its executable path.
     public static func defaultParentOf(_ pid: Int) -> (parent: Int, path: String)? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-o", "ppid=,comm=", "-p", String(pid)]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        let exited = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in exited.signal() }
-        do { try process.run() } catch { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        _ = exited.wait(timeout: .now() + 2)
-
-        guard let text = String(data: data, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
-        else { return nil }
+        let text = Subprocess.run("/bin/ps", ["-o", "ppid=,comm=", "-p", String(pid)], timeout: 2).trimmed
 
         // "  35272 /Applications/Visual Studio Code.app/…/Code Helper"
         let parts = text.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
