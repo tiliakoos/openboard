@@ -113,6 +113,11 @@ func runPreferencesTests() {
         )
     }
 
+    test("a key saved with an action that is gone does nothing") {
+        let merged = Preferences.merging(["actionKeys": ["ACT06": "countdown"]])
+        expectEqual(merged.actionKeys["ACT06"], .some(nil))
+    }
+
     test("an empty or unknown document is still valid") {
         expectEqual(Preferences.merging([:]), Preferences.default)
         expectEqual(Preferences.merging(["somethingNew": 42]), Preferences.default)

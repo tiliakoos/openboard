@@ -373,11 +373,9 @@ extension Preferences {
         if let keys = json["actionKeys"] as? [String: Any] {
             for (key, raw) in keys {
                 // `null` is an explicit unassign and must survive as one, or the key
-                // silently reverts to its default on the next launch.
-                if raw is NSNull { result.actionKeys[key] = KeyAction?.none; continue }
-                guard let name = raw as? String,
-                      let action = KeyAction(rawValue: name) else { continue }
-                result.actionKeys[key] = action
+                // silently reverts to its default on the next launch. So must an action
+                // that no longer exists: the default may be "send ⏎".
+                result.actionKeys[key] = .some((raw as? String).flatMap(KeyAction.init(rawValue:)))
             }
         }
 
