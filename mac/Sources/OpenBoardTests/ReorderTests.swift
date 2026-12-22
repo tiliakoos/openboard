@@ -199,4 +199,56 @@ func runReorderTests() {
             expectEqual(payload["orderKey"] as? String, "h")
         }
     }
+
+    // MARK: - the board follows
+
+    func ids(_ registry: SessionRegistry) -> [String?] { registry.occupancy().map { $0.entry?.sessionID } }
+
+    test("sessions sit in T3's order, others after them, and newcomers slot in") {
+        var registry = SessionRegistry()
+        for id in ["cli", "a", "b"] { _ = registry.claim(sessionID: id, isAlive: alwaysAlive) }
+        expect(registry.arrange(by: ["c", "b", "a"]))
+        expectEqual(ids(registry), ["b", "a", "cli", nil, nil, nil])
+        expect(!registry.arrange(by: ["c", "b", "a"]), "nothing moved")
+
+        let new = registry.claim(sessionID: "c", state: .working, isAlive: alwaysAlive)
+        expectEqual(new.entry?.slot, 1, "the key it ended up on, not the one it was given")
+        expectEqual(ids(registry), ["c", "b", "a", "cli", nil, nil])
+    }
+
+    test("following T3 changes keys and nothing else, and skips action keys") {
+        var registry = SessionRegistry()
+        registry.reserve([2])
+        for id in ["a", "b", "c"] { _ = registry.claim(sessionID: id, isAlive: alwaysAlive) }
+        let before = registry.entries
+        registry.arrange(by: ["c", "b", "a"])
+        expectEqual(ids(registry), ["c", nil, "b", "a", nil, nil])
+        for entry in before {
+            var after = try Harness.require(registry.entry(forSession: entry.sessionID))
+            after.slot = entry.slot
+            expectEqual(after, entry)
+        }
+    }
+
+    test("T3's order never decides who has a key") {
+        var registry = SessionRegistry()
+        for i in 1...6 { _ = registry.claim(sessionID: "s\(i)", state: .working, now: start, isAlive: alwaysAlive) }
+        _ = registry.claim(sessionID: "top", state: .working, now: start, isAlive: alwaysAlive)
+        registry.arrange(by: ["top", "s6", "s5", "s4", "s3", "s2", "s1"])
+        expectEqual(ids(registry), ["s6", "s5", "s4", "s3", "s2", "s1"])
+        expect(registry.waitingEntry(forSession: "top") != nil)
+    }
+
+    test("a session T3 does not list is placed by hand, and stays there") {
+        var registry = SessionRegistry()
+        for id in ["a", "b", "c", "d"] { _ = registry.claim(sessionID: id, isAlive: alwaysAlive) }
+        expect(registry.place(sessionID: "d", beside: "b", below: false))
+        expectEqual(ids(registry), ["a", "d", "b", "c", nil, nil])
+        expect(registry.place(sessionID: "a", beside: "c", below: true))
+        expectEqual(ids(registry), ["d", "b", "c", "a", nil, nil])
+        registry.arrange(by: ["c"])
+        expectEqual(ids(registry), ["c", "d", "b", "a", nil, nil])
+        expect(!registry.place(sessionID: "a", beside: "ghost", below: true))
+        expect(!registry.place(sessionID: "a", beside: "a", below: true))
+    }
 }

@@ -77,6 +77,9 @@ public struct SessionRegistry: Sendable, Equatable {
     public internal(set) var entries: [Entry] = []
     /// Sessions that have reported but hold no key. `slot` is 0 here.
     public internal(set) var waiting: [Entry] = []
+    /// Session ids top to bottom, as T3 Code's sidebar lists them. Decides which key a
+    /// session on the board gets, never whether it gets one. Empty without T3.
+    public private(set) var order: [String] = []
     /// Monotonic, so "oldest claim" survives slots being reused.
     public private(set) var cursor = 0
 
@@ -334,7 +337,64 @@ public struct SessionRegistry: Sendable, Equatable {
         entry.claimSeq = cursor
         entry.claimedAt = now
         entries.append(entry)
-        return Placement(entry: entry, mode: pick.mode, displaced: displaced)
+        arrange()
+        return Placement(
+            entry: self.entry(forSession: entry.sessionID) ?? entry,
+            mode: pick.mode, displaced: displaced
+        )
+    }
+
+    /**
+     Follow T3's sidebar: from now on the sessions it lists sit in its order, on the first
+     keys, and any others after them in the order they already had.
+
+     Only the arrangement. Who holds a key is still `pickSlot`'s to decide.
+
+     - Returns: whether any session changed keys.
+     */
+    @discardableResult
+    public mutating func arrange(by order: [String]) -> Bool {
+        self.order = order
+        return arrange()
+    }
+
+    @discardableResult
+    private mutating func arrange() -> Bool {
+        guard !order.isEmpty else { return false }
+        let rank = Dictionary(
+            order.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first }
+        )
+        let sorted = entries.indices.sorted {
+            let (a, b) = (entries[$0], entries[$1])
+            let (x, y) = (rank[a.sessionID] ?? .max, rank[b.sessionID] ?? .max)
+            return x != y ? x < y : a.slot < b.slot
+        }
+        var changed = false
+        for (index, slot) in zip(sorted, (1...slotCount).filter { !reserved.contains($0) })
+            where entries[index].slot != slot {
+            entries[index].slot = slot
+            changed = true
+        }
+        return changed
+    }
+
+    /**
+     Move a session directly above or below another by hand, both on keys. The sessions
+     between them shift one key; the rest stay put. For sessions T3 does not list — a
+     thread's place is T3's, and `arrange` would put it straight back.
+     */
+    @discardableResult
+    public mutating func place(sessionID: String, beside target: String, below: Bool) -> Bool {
+        guard sessionID != target, let moved = entry(forSession: sessionID) else { return false }
+        let slots = entries.map(\.slot).sorted()
+        var ids = entries.sorted { $0.slot < $1.slot }.map(\.sessionID)
+        ids.removeAll { $0 == moved.sessionID }
+        guard let index = ids.firstIndex(of: target) else { return false }
+        ids.insert(sessionID, at: below ? index + 1 : index)
+        for (id, slot) in zip(ids, slots) {
+            if let index = entries.firstIndex(where: { $0.sessionID == id }) { entries[index].slot = slot }
+        }
+        return true
     }
 
     private static func parked(_ entry: Entry, held: Bool = false) -> Entry {
@@ -768,6 +828,7 @@ public struct SessionRegistry: Sendable, Equatable {
                   let index = entries.firstIndex(where: { $0.sessionID == sessionID })
             else { return nil }
             entries[index].pinned = true
+            arrange()
             return Placement(entry: entries[index], mode: .kept, displaced: nil)
         }
         guard let index = waiting.firstIndex(where: { $0.sessionID == sessionID }) else { return nil }
@@ -788,7 +849,11 @@ public struct SessionRegistry: Sendable, Equatable {
         entry.claimSeq = cursor
         entry.claimedAt = now
         entries.append(entry)
-        return Placement(entry: entry, mode: displaced == nil ? .unused : .evicted, displaced: displaced)
+        arrange()
+        return Placement(
+            entry: self.entry(forSession: sessionID) ?? entry,
+            mode: displaced == nil ? .unused : .evicted, displaced: displaced
+        )
     }
 
     /// Hide a waiting session from the off-board list until it starts a new turn or asks
@@ -867,12 +932,14 @@ public struct SessionRegistry: Sendable, Equatable {
         }
         waiting += entries.filter { slots.contains($0.slot) }.map { Self.parked($0) }
         entries.removeAll { slots.contains($0.slot) }
+        arrange()
     }
 
     /// Forget everything. The registry is rebuilt from hooks, so this is the whole operation.
     public mutating func reset() {
         entries.removeAll()
         waiting.removeAll()
+        order = []
         cursor = 0
     }
 }
