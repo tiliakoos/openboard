@@ -30,8 +30,6 @@ public struct KeycapIcon: Sendable {
 public struct Keycap: Identifiable, Sendable {
     public let id: String
     public let icon: String
-    /// Physically a double-width cap, matching ACT10+ACT11.
-    public let isDouble: Bool
 }
 
 public enum KeycapCatalog {
@@ -246,44 +244,44 @@ public enum KeycapCatalog {
     ]
 
     public static let caps: [Keycap] = [
-        Keycap(id: "FAST", icon: "lightning-outline", isDouble: false),
-        Keycap(id: "APPR", icon: "check-circle", isDouble: false),
-        Keycap(id: "REJ", icon: "x-circle", isDouble: false),
-        Keycap(id: "SPLIT", icon: "worktree", isDouble: false),
-        Keycap(id: "MIC", icon: "mic", isDouble: true),
-        Keycap(id: "CODEX", icon: "codex", isDouble: false),
-        Keycap(id: "BUG", icon: "bug", isDouble: false),
-        Keycap(id: "OAI", icon: "openai", isDouble: false),
-        Keycap(id: "TERM", icon: "terminal", isDouble: false),
-        Keycap(id: "DWN", icon: "download", isDouble: false),
-        Keycap(id: "DEL", icon: "trash", isDouble: false),
-        Keycap(id: "NEW", icon: "compose", isDouble: false),
-        Keycap(id: "NAV", icon: "pointer-outline", isDouble: false),
-        Keycap(id: "MAGIC", icon: "star", isDouble: false),
-        Keycap(id: "DIFF", icon: "diff", isDouble: false),
-        Keycap(id: "PLAY", icon: "play-outline", isDouble: false),
-        Keycap(id: "GIT", icon: "diff", isDouble: false),
-        Keycap(id: "BRCH", icon: "pull-request-draft", isDouble: false),
-        Keycap(id: "BRANCH", icon: "branch", isDouble: false),
-        Keycap(id: "MRG", icon: "pull-request-merged", isDouble: false),
-        Keycap(id: "PR", icon: "pull-request", isDouble: false),
-        Keycap(id: "PAINT", icon: "paint", isDouble: false),
-        Keycap(id: "LAB", icon: "flask", isDouble: false),
-        Keycap(id: "PARTY", icon: "confetti", isDouble: false),
-        Keycap(id: "TIME", icon: "clock", isDouble: false),
-        Keycap(id: "MIND+", icon: "brain-medium", isDouble: false),
-        Keycap(id: "MIND-", icon: "brain-outline", isDouble: false),
-        Keycap(id: "EMPT1", icon: "empty", isDouble: false),
-        Keycap(id: "EMPT2", icon: "empty", isDouble: false),
-        Keycap(id: "EMPT3", icon: "empty", isDouble: false),
-        Keycap(id: "EMPT4", icon: "empty", isDouble: false),
-        Keycap(id: "SETUP", icon: "settings", isDouble: false),
-        Keycap(id: "FOLD", icon: "folder-plus", isDouble: false),
-        Keycap(id: "UPL", icon: "cloud-upload", isDouble: false),
-        Keycap(id: "APPS", icon: "all-products", isDouble: false),
-        Keycap(id: "YOLO", icon: "empty", isDouble: false),
-        Keycap(id: "YEET", icon: "empty", isDouble: false),
-        Keycap(id: "EMPT5", icon: "empty", isDouble: true)
+        Keycap(id: "FAST", icon: "lightning-outline"),
+        Keycap(id: "APPR", icon: "check-circle"),
+        Keycap(id: "REJ", icon: "x-circle"),
+        Keycap(id: "SPLIT", icon: "worktree"),
+        Keycap(id: "MIC", icon: "mic"),
+        Keycap(id: "CODEX", icon: "codex"),
+        Keycap(id: "BUG", icon: "bug"),
+        Keycap(id: "OAI", icon: "openai"),
+        Keycap(id: "TERM", icon: "terminal"),
+        Keycap(id: "DWN", icon: "download"),
+        Keycap(id: "DEL", icon: "trash"),
+        Keycap(id: "NEW", icon: "compose"),
+        Keycap(id: "NAV", icon: "pointer-outline"),
+        Keycap(id: "MAGIC", icon: "star"),
+        Keycap(id: "DIFF", icon: "diff"),
+        Keycap(id: "PLAY", icon: "play-outline"),
+        Keycap(id: "GIT", icon: "diff"),
+        Keycap(id: "BRCH", icon: "pull-request-draft"),
+        Keycap(id: "BRANCH", icon: "branch"),
+        Keycap(id: "MRG", icon: "pull-request-merged"),
+        Keycap(id: "PR", icon: "pull-request"),
+        Keycap(id: "PAINT", icon: "paint"),
+        Keycap(id: "LAB", icon: "flask"),
+        Keycap(id: "PARTY", icon: "confetti"),
+        Keycap(id: "TIME", icon: "clock"),
+        Keycap(id: "MIND+", icon: "brain-medium"),
+        Keycap(id: "MIND-", icon: "brain-outline"),
+        Keycap(id: "EMPT1", icon: "empty"),
+        Keycap(id: "EMPT2", icon: "empty"),
+        Keycap(id: "EMPT3", icon: "empty"),
+        Keycap(id: "EMPT4", icon: "empty"),
+        Keycap(id: "SETUP", icon: "settings"),
+        Keycap(id: "FOLD", icon: "folder-plus"),
+        Keycap(id: "UPL", icon: "cloud-upload"),
+        Keycap(id: "APPS", icon: "all-products"),
+        Keycap(id: "YOLO", icon: "empty"),
+        Keycap(id: "YEET", icon: "empty"),
+        Keycap(id: "EMPT5", icon: "empty")
     ]
 
     public static func cap(id: String) -> Keycap? {

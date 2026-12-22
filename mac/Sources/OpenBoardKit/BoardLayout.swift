@@ -299,6 +299,5 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
         "ACT09": .newtab,
         "ACT10": .voiceTap,
         "ACT12": .enter,
-        "ENC": .settings,
     ]
 }

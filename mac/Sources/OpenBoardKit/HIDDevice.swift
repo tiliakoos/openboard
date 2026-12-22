@@ -46,7 +46,6 @@ public final class HIDDevice: @unchecked Sendable {
 
     private var manager: IOHIDManager?
     private var device: IOHIDDevice?
-    private let queue = DispatchQueue(label: "com.openboard.hid", qos: .userInitiated)
     private var inputBuffer = Data()
     private var lineHandler: LineHandler?
     /**
@@ -200,12 +199,6 @@ public final class HIDDevice: @unchecked Sendable {
         }
     }
 
-    /// How the pad is attached. Bluetooth LE disappears and reappears on its own,
-    /// which the reconnect handling has to expect.
-    public static func transport(of device: IOHIDDevice) -> String? {
-        IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String
-    }
-
     // MARK: - lifecycle
 
     /// Open the vendor interface. Throws rather than degrading, because every caller
@@ -267,8 +260,6 @@ public final class HIDDevice: @unchecked Sendable {
         manager = nil
         inputBuffer.removeAll()
     }
-
-    public var isOpen: Bool { device != nil }
 
     /// Raw input reports seen since open, regardless of whether they parsed.
     /// Distinguishes "nothing is arriving" from "arriving and being rejected", which

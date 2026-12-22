@@ -632,7 +632,6 @@ public struct SessionRegistry: Sendable, Equatable {
     /// project is meant to avoid.
     @discardableResult
     public mutating func prune(
-        now: Date = Date(),
         isAlive: (Int?) -> Bool = SessionRegistry.processIsAlive
     ) -> Int {
         let dead = allEntries.filter { $0.pid != nil && !isAlive($0.pid) }.map(\.sessionID)

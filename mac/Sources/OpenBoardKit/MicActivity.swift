@@ -68,18 +68,6 @@ public final class MicActivity: @unchecked Sendable {
         attachToDefaultDevice()
     }
 
-    public func stop() {
-        detach()
-        if let defaultBlock {
-            var address = Self.defaultAddress
-            AudioObjectRemovePropertyListenerBlock(
-                AudioObjectID(kAudioObjectSystemObject), &address, queue, defaultBlock
-            )
-        }
-        defaultBlock = nil
-        onChange = nil
-    }
-
     private func attachToDefaultDevice() {
         detach()
         let next = Self.defaultInputDevice()

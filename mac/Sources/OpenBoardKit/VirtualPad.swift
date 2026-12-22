@@ -134,8 +134,8 @@ public enum PadFrames {
  - **It never disappears.** The real pad idles off Bluetooth as a matter of course
    and the app's resident loop exists to cope; the virtual pad is for exercising
    everything else, and a simulated outage would be a feature pretending to be a bug.
- - **Acks are instant** unless `ackLatencyMs` is set. A ring write on hardware
-   measures ~86ms, so set a latency before trusting anything time-shaped.
+ - **Acks are instant.** A ring write on hardware measures ~86ms, so trust nothing
+   time-shaped seen here.
  */
 public final class VirtualPad: PadTransport, @unchecked Sendable {
     /// Everything a renderer needs, decoded from the exact bytes written.
@@ -153,12 +153,7 @@ public final class VirtualPad: PadTransport, @unchecked Sendable {
     private var face = Face()
     private var faceHandler: (@Sendable (Face) -> Void)?
 
-    /// Per-message delay before the ack, mimicking the measured hardware round trip.
-    public var ackLatencyMs: Int
-
-    public init(ackLatencyMs: Int = 0) {
-        self.ackLatencyMs = ackLatencyMs
-    }
+    public init() {}
 
     /// The pad a survey would find, were this one on the bus.
     public static func survey() -> HIDDevice.Survey {
@@ -229,11 +224,7 @@ public final class VirtualPad: PadTransport, @unchecked Sendable {
             // but silence is the one worth reproducing: it is the one that hurts).
             guard let message = PadFrames.decode(reports) else { continue }
 
-            let ackID = apply(message)
-            if ackLatencyMs > 0 {
-                try? await Task.sleep(for: .milliseconds(ackLatencyMs))
-            }
-            if let id = ackID {
+            if let id = apply(message) {
                 emit("{\"result\":{\"ok\":1},\"id\":\(id)}")
             }
         }

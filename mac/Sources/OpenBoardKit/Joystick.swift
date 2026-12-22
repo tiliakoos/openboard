@@ -106,10 +106,6 @@ public struct Joystick: Sendable {
         default: return .left
         }
     }
-
-    /// Forget a push in progress — used when bindings change, so a stick held across a
-    /// rebind does not fire the old action on release.
-    public mutating func reset() { engaged = false }
 }
 
 extension Joystick {

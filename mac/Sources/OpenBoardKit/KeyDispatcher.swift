@@ -35,8 +35,6 @@ public struct KeyDispatcher {
 
     /// What each action key is bound to.
     public var actions: [String: KeyAction]
-    /// What clicking the encoder does.
-    public var encoderClick: KeyAction?
     /// Lines per encoder tick.
     public var scrollLines = 3
     /**
@@ -53,9 +51,8 @@ public struct KeyDispatcher {
 
     private var lastFired: [String: Date] = [:]
 
-    public init(actions: [String: KeyAction] = KeyAction.defaults, encoderClick: KeyAction? = nil) {
+    public init(actions: [String: KeyAction] = KeyAction.defaults) {
         self.actions = actions
-        self.encoderClick = encoderClick ?? actions["ENC"]
     }
 
     /// Encoder rotation. `act: 2`, with no matching release.

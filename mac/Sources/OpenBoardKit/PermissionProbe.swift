@@ -56,27 +56,17 @@ public enum PermissionProbe {
         public let accessibility: Status
         public let bluetooth: Status
         public let automation: [String: Status]
-        public let checkedAt: Date
 
         public init(
             inputMonitoring: Status,
             accessibility: Status,
             bluetooth: Status,
-            automation: [String: Status],
-            checkedAt: Date
+            automation: [String: Status]
         ) {
             self.inputMonitoring = inputMonitoring
             self.accessibility = accessibility
             self.bluetooth = bluetooth
             self.automation = automation
-            self.checkedAt = checkedAt
-        }
-
-        /// Everything lighting and key handling needs. Automation is for the
-        /// nice-to-have "jump to that chat", and Bluetooth only for the battery
-        /// readout, so neither gates readiness.
-        public var coreIsReady: Bool {
-            inputMonitoring.isGranted && accessibility.isGranted
         }
 
         public var missing: [String] {
@@ -341,7 +331,7 @@ public enum PermissionProbe {
 
     /// Everything at once. Cheap enough to call whenever the pane appears — no
     /// subprocesses, no waiting.
-    public static func inspect(now: Date = Date()) -> Report {
+    public static func inspect() -> Report {
         var automations: [String: Status] = [:]
         for target in automationTargets {
             automations[target.name] = automation(bundleID: target.bundleID)
@@ -350,8 +340,7 @@ public enum PermissionProbe {
             inputMonitoring: inputMonitoring(),
             accessibility: accessibility(),
             bluetooth: bluetooth(),
-            automation: automations,
-            checkedAt: now
+            automation: automations
         )
     }
 

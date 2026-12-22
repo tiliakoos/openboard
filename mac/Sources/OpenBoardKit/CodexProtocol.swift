@@ -90,8 +90,6 @@ public enum CodexProtocol {
         case breath = 4
         case gradient = 5
         case shallowBreath = 6
-
-        public var isSpatial: Bool { self == .snake || self == .gradient }
     }
 
     /// One Agent key's lighting, as `v.oai.thstatus` wants it. The short field names
@@ -287,17 +285,6 @@ public enum CodexProtocol {
         return text
     }
 
-    public static func request<P: Encodable>(
-        method: Method,
-        params: P,
-        id: Int
-    ) throws -> [Data] {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(RPCEnvelope(method: method.rawValue, params: params, id: id))
-        return frame(data)
-    }
-
     /**
      Normalise an input report to "report id included".
 
@@ -329,14 +316,6 @@ public enum CodexProtocol {
         guard length > 0, report.count >= 3 + length else { return nil }
         return report.subdata(in: 3..<(3 + length))
     }
-}
-
-/// The request wrapper. At file scope because a generic type cannot be nested inside
-/// a generic function.
-struct RPCEnvelope<T: Encodable>: Encodable {
-    let method: String
-    let params: T
-    let id: Int
 }
 
 public enum CodexError: Error, LocalizedError {

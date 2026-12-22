@@ -132,18 +132,6 @@ public enum LEDEffect: String, CaseIterable, Sendable, Codable {
         case .breath, .shallowBreath, .rainbow, .snake, .gradient: true
         }
     }
-
-    /// Spatial effects need more than one LED to mean anything. On a single key
-    /// `snake` and `gradient` render dark, so they are offered for the ring only —
-    /// `ColorsPane` lists the per-key set explicitly rather than using `allCases`.
-    public var isSpatial: Bool {
-        self == .snake || self == .gradient
-    }
-
-    /// What a single key can usefully show.
-    public static var perKey: [LEDEffect] {
-        allCases.filter { !$0.isSpatial }
-    }
 }
 
 /// A color as the device understands it: 0xRRGGBB, no alpha.

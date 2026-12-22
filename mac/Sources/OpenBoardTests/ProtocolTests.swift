@@ -123,20 +123,14 @@ func runProtocolTests() {
         expectEqual(CodexProtocol.Effect.breath.rawValue, 4)
         expectEqual(CodexProtocol.Effect.gradient.rawValue, 5)
         expectEqual(CodexProtocol.Effect.shallowBreath.rawValue, 6)
-        // These render a single key dark; they only mean anything on the ring.
-        expect(CodexProtocol.Effect.snake.isSpatial)
-        expect(CodexProtocol.Effect.gradient.isSpatial)
-        expect(!CodexProtocol.Effect.breath.isSpatial)
     }
 
     test("an RPC request has method, params and id") {
-        let reports = try Harness.require(
-            try? CodexProtocol.request(
-                method: .rgbConfig,
-                params: CodexProtocol.LightingConfig(keys: .off, ambient: .off),
-                id: 42
-            )
-        )
+        let reports = CodexProtocol.frame(CodexProtocol.requestJSON(
+            method: .rgbConfig,
+            params: CodexProtocol.LightingConfig(keys: .off, ambient: .off).json,
+            id: 42
+        ))
         var joined = Data()
         for report in reports { joined.append(CodexProtocol.payload(ofReport: report) ?? Data()) }
         let text = String(data: joined, encoding: .utf8) ?? ""

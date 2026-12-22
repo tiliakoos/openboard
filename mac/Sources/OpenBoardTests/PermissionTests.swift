@@ -30,24 +30,11 @@ func runPermissionCoverageTests() {
         expectEqual(PermissionProbe.inspect().automation.keys.contains("iTerm2"), installed)
     }
 
-    test("Bluetooth is not required for the board to work") {
-        // It only buys the battery readout. Gating readiness on it would tell someone
-        // their board is broken when every key is lighting correctly.
+    test("a missing permission is named") {
         let noBluetooth = PermissionProbe.Report(
-            inputMonitoring: .granted, accessibility: .granted, bluetooth: .denied,
-            automation: [:], checkedAt: Date()
+            inputMonitoring: .granted, accessibility: .granted, bluetooth: .denied, automation: [:]
         )
-        expect(noBluetooth.coreIsReady)
-        expect(noBluetooth.missing.contains("Bluetooth"), "it should still be listed")
-    }
-
-    test("a missing core permission is still reported as not ready") {
-        let noInput = PermissionProbe.Report(
-            inputMonitoring: .denied, accessibility: .granted, bluetooth: .granted,
-            automation: [:], checkedAt: Date()
-        )
-        expect(!noInput.coreIsReady)
-        expectEqual(noInput.missing, ["Input Monitoring"])
+        expectEqual(noBluetooth.missing, ["Bluetooth"])
     }
 }
 
@@ -128,11 +115,9 @@ func runPermissionStatusTests() {
                 "System Events": .unavailable,   // asleep, almost certainly granted
                 "Terminal": .granted,
                 "iTerm2": .denied,
-            ],
-            checkedAt: Date()
+            ]
         )
         expectEqual(report.missing, ["Automation → iTerm2"])
-        expect(report.coreIsReady, "automation must not gate lighting or keys")
     }
 
     test("a target that has never been asked is still surfaced") {

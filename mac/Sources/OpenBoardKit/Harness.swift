@@ -38,8 +38,6 @@ public struct Harness: Sendable, Identifiable, Equatable {
     public let isSupported: Bool
     /// Where the agent keeps the configuration OpenBoard has to edit, if it has one.
     public let settingsPath: String?
-    /// The environment variable naming the surface a session is running on.
-    public let entrypointVariable: String?
     /// Entry points that may claim a key. A fail-closed allowlist — see `Eligibility`.
     public let entrypoints: [String]
     /// The hooks the board needs, and the matcher each carries.
@@ -118,7 +116,6 @@ public struct Harness: Sendable, Identifiable, Equatable {
         name: String,
         isSupported: Bool,
         settingsPath: String?,
-        entrypointVariable: String?,
         entrypoints: [String],
         events: [(name: String, matcher: String?)],
         surfaces: [Surface],
@@ -129,7 +126,6 @@ public struct Harness: Sendable, Identifiable, Equatable {
         self.name = name
         self.isSupported = isSupported
         self.settingsPath = settingsPath
-        self.entrypointVariable = entrypointVariable
         self.entrypoints = entrypoints
         self.events = events
         self.surfaces = surfaces
@@ -151,7 +147,6 @@ extension Harness {
         name: "Claude Code",
         isSupported: true,
         settingsPath: "~/.claude/settings.json",
-        entrypointVariable: "CLAUDE_CODE_ENTRYPOINT",
         entrypoints: Array(Eligibility.defaultEntrypoints).sorted(),
         events: HookInstall.events,
         surfaces: [
@@ -259,7 +254,6 @@ extension Harness {
         name: "Hermes Agent",
         isSupported: true,
         settingsPath: "~/.hermes/config.yaml",
-        entrypointVariable: nil,
         entrypoints: [],
         events: [
             ("on_session_start", nil),
@@ -333,7 +327,6 @@ extension Harness {
         name: "T3 Code",
         isSupported: true,
         settingsPath: nil,
-        entrypointVariable: nil,
         entrypoints: [],
         events: [
             ("t3_working", nil),
@@ -385,7 +378,6 @@ extension Harness {
         name: "Cursor",
         isSupported: true,
         settingsPath: nil,
-        entrypointVariable: nil,
         entrypoints: [],
         events: [
             ("cursor_working", nil),

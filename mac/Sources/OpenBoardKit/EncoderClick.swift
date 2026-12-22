@@ -45,13 +45,6 @@ public struct EncoderClick: Sendable {
         case spurious
     }
 
-    public var isPressed: Bool { pressedAt != nil }
-
-    /// The instant the long action becomes due, or nil if nothing is held.
-    public var longPressDeadline: Date? {
-        pressedAt.map { $0.addingTimeInterval(threshold) }
-    }
-
     public mutating func press(now: Date = Date()) {
         pressedAt = now
         longFired = false
@@ -70,19 +63,12 @@ public struct EncoderClick: Sendable {
         return true
     }
 
-    public mutating func release(now: Date = Date()) -> Release {
+    public mutating func release() -> Release {
         defer {
             pressedAt = nil
             longFired = false
         }
         guard pressedAt != nil else { return .spurious }
         return longFired ? .handled : .short
-    }
-
-    /// Forget a press without acting on it — used when the bindings change underneath,
-    /// so a dial held across a rebind does not fire the old action.
-    public mutating func reset() {
-        pressedAt = nil
-        longFired = false
     }
 }

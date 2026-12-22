@@ -93,7 +93,7 @@ func runDispatcherTests() {
     }
 
     test("the encoder scrolls both ways, and clicks separately") {
-        var dispatcher = KeyDispatcher(actions: KeyAction.defaults, encoderClick: .settings)
+        var dispatcher = KeyDispatcher()
         expectEqual(
             dispatcher.intent(for: KeyEvent(key: "ENC_CW", action: .tick), now: t0),
             .scroll(lines: 3)
@@ -111,7 +111,7 @@ func runDispatcherTests() {
     }
 
     test("inverting the encoder flips both directions together") {
-        var dispatcher = KeyDispatcher(actions: KeyAction.defaults, encoderClick: .settings)
+        var dispatcher = KeyDispatcher()
         dispatcher.clockwiseScrollsUp = false
 
         expectEqual(

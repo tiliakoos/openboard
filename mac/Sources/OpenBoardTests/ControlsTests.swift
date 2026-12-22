@@ -106,7 +106,7 @@ func runScrollTests() {
     }
 
     test("the encoder click is not a scroll") {
-        var dispatcher = KeyDispatcher(actions: KeyAction.defaults, encoderClick: .settings)
+        var dispatcher = KeyDispatcher()
         let click = dispatcher.intent(for: KeyEvent(key: "ENC_CLK", action: .down), now: t0)
         expectEqual(click, .encoderPressed)
         // And its release is delivered, which is what ends the hold.
@@ -230,7 +230,7 @@ func runEncoderClickTests() {
         var click = EncoderClick(threshold: 0.45)
         click.press(now: t0)
         expect(!click.shouldFireLong(now: t0.addingTimeInterval(0.2)), "fired too early")
-        expectEqual(click.release(now: t0.addingTimeInterval(0.2)), .short)
+        expectEqual(click.release(), .short)
 
         click.press(now: t0)
         expect(click.shouldFireLong(now: t0.addingTimeInterval(0.45)), "the threshold is inclusive")
@@ -242,7 +242,7 @@ func runEncoderClickTests() {
         click.press(now: t0)
         expect(click.shouldFireLong(now: t0.addingTimeInterval(0.5)))
         expect(!click.shouldFireLong(now: t0.addingTimeInterval(0.9)), "fired twice on one hold")
-        expectEqual(click.release(now: t0.addingTimeInterval(2)), .handled)
+        expectEqual(click.release(), .handled)
     }
 
     test("a late timer after release does not fire") {
@@ -250,33 +250,25 @@ func runEncoderClickTests() {
         // on it would open a window the user did not ask for, seconds later.
         var click = EncoderClick(threshold: 0.45)
         click.press(now: t0)
-        expectEqual(click.release(now: t0.addingTimeInterval(0.1)), .short)
+        expectEqual(click.release(), .short)
         expect(!click.shouldFireLong(now: t0.addingTimeInterval(0.5)))
     }
 
     test("a release with no press is not an action") {
         // A dropped report, or a press that landed before the app was listening.
         var click = EncoderClick()
-        expectEqual(click.release(now: t0), .spurious)
+        expectEqual(click.release(), .spurious)
     }
 
     test("each press starts clean") {
         var click = EncoderClick(threshold: 0.45)
         click.press(now: t0)
         expect(click.shouldFireLong(now: t0.addingTimeInterval(0.5)))
-        _ = click.release(now: t0.addingTimeInterval(0.6))
+        _ = click.release()
 
         // A short press after a long one must not inherit `handled`.
         click.press(now: t0.addingTimeInterval(1))
-        expectEqual(click.release(now: t0.addingTimeInterval(1.1)), .short)
-    }
-
-    test("the deadline is exposed so the caller can time it") {
-        var click = EncoderClick(threshold: 0.45)
-        expect(click.longPressDeadline == nil, "nothing is held")
-        click.press(now: t0)
-        expectEqual(click.longPressDeadline, t0.addingTimeInterval(0.45))
-        expect(click.isPressed)
+        expectEqual(click.release(), .short)
     }
 
     test("the shipped bindings are press-opens-menu, hold-opens-settings") {
