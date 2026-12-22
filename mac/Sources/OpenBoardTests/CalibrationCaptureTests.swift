@@ -105,12 +105,6 @@ func runCalibrationCaptureTests() {
         expectEqual(mode & 0o077, 0)
     }
 
-    test("the CLI's row spec still parses") {
-        expectEqual(try? CalibrationCapture.parseRows("1,2/3,4,5,6"), [1, 2, 3, 4, 5, 6])
-        expectEqual(try? CalibrationCapture.parseRows(" 2, 1 / 3,4,5,6 "), [2, 1, 3, 4, 5, 6])
-        expect((try? CalibrationCapture.parseRows("1,2/3,4")) == nil)
-    }
-
     /*
      The three states the Device pane distinguishes.
 

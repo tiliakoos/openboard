@@ -184,15 +184,6 @@ test("slots and keys map both ways") {
     expect(BoardLayout.key(forSlot: 0) == nil)
 }
 
-test("the dial, stick and touch sensor never take a keycap") {
-    // They are drawn because the pad has them, not because they can be bound.
-    for id in ["ENC", "JOY", "TOUCH"] {
-        expect(BoardLayout.cell(id: id)?.acceptsKeycap == false)
-    }
-    expect(BoardLayout.cell(id: "ACT06")?.acceptsKeycap == true)
-    expect(BoardLayout.cell(id: "AG00")?.acceptsKeycap == true)
-}
-
 test("the keystroke actions say which key they send") {
     expect(KeyAction.approve.hint == "⏎")
     expect(KeyAction.reject.hint == "⎋")

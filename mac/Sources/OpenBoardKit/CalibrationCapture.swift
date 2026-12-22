@@ -99,17 +99,6 @@ public enum CalibrationCapture {
 
         return Calibration(mapping: mapping, rows: shaped, recordedAt: now)
     }
-
-    /// Parse `"1,2/3,4,5,6"`, the CLI's layout spec. Kept so a record written by hand
-    /// or by the old command still means the same thing.
-    public static func parseRows(_ spec: String) throws -> [Int] {
-        let flat = spec
-            .split(separator: "/")
-            .flatMap { $0.split(separator: ",") }
-            .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-        guard flat.count == BoardLayout.slotCount else { throw CaptureError.wrongCount(flat.count) }
-        return flat
-    }
 }
 
 extension Calibration {

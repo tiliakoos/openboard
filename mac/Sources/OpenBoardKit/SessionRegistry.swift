@@ -577,11 +577,6 @@ public struct SessionRegistry: Sendable, Equatable {
         }
     }
 
-    @discardableResult
-    public mutating func markEnded(sessionID: String, now: Date = Date()) -> Entry? {
-        setState(sessionID: sessionID, to: .ended, now: now)
-    }
-
     /// Insert or remove `agentID` from `delegatingAgentIDs` for `SubagentStart`/
     /// `SubagentStop`. Never allocates — mirrors `setState`'s own rule: an unknown
     /// `sessionID` is ignored rather than given a key, so a subagent event can never
@@ -853,18 +848,14 @@ public struct SessionRegistry: Sendable, Equatable {
 
      Onto an occupied key it is a swap with the board: whoever held it waits off the board
      and, being taken off by hand, stays off until put back. Onto a free key it takes the
-     lowest free key instead, so keys still fill in order. A session already on a key is
-     moved there (a swap, like `move`) and pinned.
+     lowest free key instead, so keys still fill in order.
      */
     @discardableResult
     public mutating func assign(sessionID: String, toSlot: Int, now: Date = Date()) -> Placement? {
         guard (1...slotCount).contains(toSlot), !reserved.contains(toSlot) else { return nil }
-        if entry(forSession: sessionID) != nil {
-            guard move(sessionID: sessionID, toSlot: toSlot),
-                  let index = entries.firstIndex(where: { $0.sessionID == sessionID })
-            else { return nil }
+        // It was given a key since the menu was drawn: keep it on that one.
+        if let index = entries.firstIndex(where: { $0.sessionID == sessionID }) {
             entries[index].pinned = true
-            arrange()
             return Placement(entry: entries[index], mode: .kept, displaced: nil)
         }
         guard let index = waiting.firstIndex(where: { $0.sessionID == sessionID }) else { return nil }
@@ -925,33 +916,6 @@ public struct SessionRegistry: Sendable, Equatable {
         )
         entry.held = true
         waiting.append(entry)
-        return true
-    }
-
-    /**
-     Put a session on a different key.
-
-     Slots are sticky, which is right until two sessions in one project land either side
-     of another project's key. This is the manual fix: the session takes `toSlot`, and
-     whatever held `toSlot` takes the vacated key — a swap, so the other four keys keep
-     their muscle memory. Moving onto a free key simply frees the old one, which the
-     next new session then takes (`pickSlot` prefers an unused slot).
-
-     Changes `slot` and nothing else. Not `updatedAt`: a move is not activity, and
-     bumping it would reset done-decay and the stale window. Not `claimSeq`: eviction
-     order is about age, not position. An `awaiting` session may be moved — the
-     "never take an attention key" rule is about eviction, and a swap loses nothing.
-     */
-    @discardableResult
-    public mutating func move(sessionID: String, toSlot: Int) -> Bool {
-        guard (1...slotCount).contains(toSlot), !reserved.contains(toSlot),
-              let index = entries.firstIndex(where: { $0.sessionID == sessionID })
-        else { return false }
-        let fromSlot = entries[index].slot
-        if let other = entries.firstIndex(where: { $0.slot == toSlot }) {
-            entries[other].slot = fromSlot
-        }
-        entries[index].slot = toSlot
         return true
     }
 

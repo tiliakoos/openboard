@@ -232,23 +232,10 @@ public enum Cmux {
         return result
     }
 
-    /**
-     The surface you are looking at right now, from `cmux identify --id-format uuids`.
-
-     `caller` is null when the CLI is run from outside cmux — which is always, here —
-     and `focused` is what the board wants anyway: not "who asked" but "what is in
-     front of you".
-
-     A focused *browser* surface is returned like any other. It cannot match a session's
-     id, so it reads as "you are looking at none of these", which is exactly right.
-     */
-    public static func parseFocusedSurfaceID(_ json: String) -> String? {
-        parseFocused(json)?.surface
-    }
-
     /// Where you are in cmux: the surface in front of you, and the workspace and window
-    /// holding it. Every field optional — a request that names what it knows and omits
-    /// what it does not is better than one that invents a handle.
+    /// holding it, from `cmux identify --id-format uuids`. Every field optional — a request
+    /// that names what it knows and omits what it does not is better than one that invents a
+    /// handle. A focused *browser* surface is returned like any other: it matches no session.
     public struct Focused: Equatable, Sendable {
         public let surface: String?
         public let workspace: String?

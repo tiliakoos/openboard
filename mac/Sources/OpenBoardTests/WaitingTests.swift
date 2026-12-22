@@ -226,15 +226,6 @@ func runWaitingTests() {
         expect(placed.displaced == nil)
     }
 
-    test("assigning a session already on a key moves and pins it") {
-        var registry = busyBoard()
-        let placed = try Harness.require(registry.assign(sessionID: "s4", toSlot: 1, now: start))
-        expectEqual(placed.entry.slot, 1)
-        expectEqual(registry.entry(forSession: "s1")?.slot, 4, "a swap, as a move is")
-        expectEqual(registry.entry(forSession: "s4")?.pinned, true)
-        expect(registry.waiting.isEmpty)
-    }
-
     test("an action key or an unknown session is refused") {
         var registry = busyBoard()
         registry.reserve([3])

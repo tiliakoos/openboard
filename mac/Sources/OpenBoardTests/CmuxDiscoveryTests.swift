@@ -152,8 +152,6 @@ func runCmuxNewTabTests() {
         expectEqual(focused?.surface, "5DBF67AD-5331-43A9-A6BA-177C203D9B79")
         expectEqual(focused?.workspace, "A5521A79-947D-4986-B4DC-DA379F172DCC")
         expectEqual(focused?.window, "237BD31D-4B4C-43E8-8C69-93B01D55A5E4")
-        // And the older, narrower reader still answers the same thing.
-        expectEqual(Cmux.parseFocusedSurfaceID(identify), focused?.surface)
     }
 
     test("a shape that did not parse is nil, not an empty answer") {

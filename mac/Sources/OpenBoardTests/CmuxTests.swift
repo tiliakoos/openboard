@@ -175,15 +175,15 @@ func runCmuxTests() {
         // `caller` is null whenever the CLI is run from outside cmux — which is always,
         // for this app. `focused` is the question the board is asking anyway.
         expectEqual(
-            Cmux.parseFocusedSurfaceID(identify), "5DBF67AD-5331-43A9-A6BA-177C203D9B79"
+            Cmux.parseFocused(identify)?.surface, "5DBF67AD-5331-43A9-A6BA-177C203D9B79"
         )
     }
 
     test("nothing focused, or nothing readable, is nil rather than a guess") {
-        expectEqual(Cmux.parseFocusedSurfaceID(""), nil)
-        expectEqual(Cmux.parseFocusedSurfaceID("not json"), nil)
-        expectEqual(Cmux.parseFocusedSurfaceID("{\"caller\":null}"), nil)
-        expectEqual(Cmux.parseFocusedSurfaceID("{\"focused\":{\"surface_id\":\"\"}}"), nil)
+        expectEqual(Cmux.parseFocused("")?.surface, nil)
+        expectEqual(Cmux.parseFocused("not json")?.surface, nil)
+        expectEqual(Cmux.parseFocused("{\"caller\":null}")?.surface, nil)
+        expectEqual(Cmux.parseFocused("{\"focused\":{\"surface_id\":\"\"}}")?.surface, nil)
     }
 
     // MARK: - locating the CLI

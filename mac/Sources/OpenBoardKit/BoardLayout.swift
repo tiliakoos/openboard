@@ -60,12 +60,6 @@ public struct BoardCell: Identifiable, Sendable {
         if case let .agent(slot) = kind { return slot }
         return nil
     }
-
-    /// Elements carry no icon — a dial, a stick and a touch pad are not keycaps.
-    public var acceptsKeycap: Bool {
-        if case .element = kind { return false }
-        return true
-    }
 }
 
 public enum BoardLayout {
