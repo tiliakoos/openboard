@@ -241,9 +241,12 @@ func runPreferencesTests() {
         let url = tempURL()
         defer { try? FileManager.default.removeItem(at: url) }
         try Data("{ this is not json".utf8).write(to: url)
+        let kept = url.deletingPathExtension().appendingPathExtension("broken.json")
+        defer { try? FileManager.default.removeItem(at: kept) }
 
         let prefs = PreferencesStore().load(url: url)
         expectEqual(prefs.appearance(for: .idle).color.hex, "#2E4A6B")
+        expectEqual(try String(contentsOf: kept, encoding: .utf8), "{ this is not json", "the typo is fixable")
     }
 
     test("writes are atomic") {

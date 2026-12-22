@@ -662,6 +662,15 @@ public final class PreferencesStore: @unchecked Sendable {
         else {
             // No file, or an unreadable one. Defaults, written out so there is always a
             // real document to open rather than settings that exist only in code.
+            //
+            // One that exists but does not parse is kept beside it: a missing comma in a
+            // hand edit must not cost every setting.
+            if FileManager.default.fileExists(atPath: target.path) {
+                let kept = target.deletingPathExtension().appendingPathExtension("broken.json")
+                try? FileManager.default.removeItem(at: kept)
+                try? FileManager.default.moveItem(at: target, to: kept)
+                Log.write("config: \(target.lastPathComponent) is not valid JSON — kept as \(kept.lastPathComponent), using defaults")
+            }
             let fresh = Preferences.default
             save(fresh, url: target, immediately: true)
             if url == nil { cached = fresh }
