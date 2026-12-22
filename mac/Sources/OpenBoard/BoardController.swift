@@ -269,6 +269,9 @@ final class BoardController: ObservableObject {
     /// The dispatcher holds its own copy of the bindings, and the debounce history is
     /// cleared so a rebind is not swallowed by the previous key's window.
     func bindingsChanged() {
+        // Fold in what the panes edit directly — actions, surfaces, voice — or everything
+        // below reads the settings as they were before this change.
+        model.updatePreferences { _ in }
         applyPreferences()
 
         // Muting a surface is retroactive: the sessions already holding its keys give
