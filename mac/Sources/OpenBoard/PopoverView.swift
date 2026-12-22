@@ -445,6 +445,7 @@ struct SessionRow: View {
 
     /// Fixed for a session's row, because a drag counts in rows.
     static let height: CGFloat = 44
+    private static let handleWidth: CGFloat = 14
 
     private var showsControls: Bool { slot.isOccupied && (hovering || isDragged) }
 
@@ -463,7 +464,7 @@ struct SessionRow: View {
             if showsControls {
                 HStack(spacing: 0) {
                     // Says the row can be dragged. The whole row is the handle.
-                    if slot.isDraggable {
+                    if slot.isDraggable, !isDragged {
                         Image(systemName: "line.3.horizontal")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.tertiary)
@@ -486,6 +487,16 @@ struct SessionRow: View {
             }
         }
         .frame(height: slot.isOccupied ? Self.height : nil)
+        .overlay(alignment: .leading) {
+            // Says which row is being moved, in the room `rowContent` makes for it.
+            if isDragged {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(SystemColors.accent)
+                    .frame(width: Self.handleWidth + 8)
+                    .accessibilityHidden(true)
+            }
+        }
         .background {
             if isDragged {
                 RoundedRectangle(cornerRadius: 7)
@@ -574,6 +585,7 @@ struct SessionRow: View {
                 StateBadge(state: state).opacity(showsControls ? 0 : 1)
             }
         }
+        .padding(.leading, isDragged ? Self.handleWidth : 0)
         .padding(.horizontal, 8)
         .padding(.vertical, 7)
         .contentShape(.rect)
