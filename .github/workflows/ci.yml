@@ -65,7 +65,7 @@ jobs:
       # Ad-hoc signed, because there is no identity here. Ad-hoc still exercises the
       # nested-code signing order and whether codesign --verify --deep --strict passes.
       - name: Assemble the app bundle
-        run: mac/tools/build-app.sh --force
+        run: mac/tools/build-app.sh
 
       - name: Verify the bundle
         run: |

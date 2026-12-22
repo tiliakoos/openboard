@@ -22,7 +22,7 @@ if [ -d "$APP" ]; then
   fi
 fi
 
-"$ROOT/tools/build-app.sh" --force --install >/dev/null
+"$ROOT/tools/build-app.sh" --install >/dev/null
 : > "$HOME/Library/Logs/OpenBoard/app.log" 2>/dev/null || true
 open -a /Applications/OpenBoard.app
 sleep 4
