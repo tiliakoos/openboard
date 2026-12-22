@@ -350,15 +350,13 @@ func runCmuxTests() {
         // `cmux identify` reports the surface cmux has focused within itself whether or
         // not cmux is in front. On its own it would report "landed" for a session in a
         // cmux window behind your browser and fire ⏎ into the browser — the exact
-        // misdelivery the check exists to prevent. The Terminal branch asks
-        // `frontmost of window w` and the VS Code branch asks `isFrontmost` for the
-        // same reason; this branch must not be the one that skips it.
+        // misdelivery the check exists to prevent.
         expect(
-            actions.contains(
-                "NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Cmux.bundleID"
-            ),
+            actions.contains("guard front == Cmux.bundleID"),
             "the cmux branch must confirm cmux is frontmost before a keystroke is sent"
         )
+        // `NSWorkspace` answers from the last turn of the run loop, which the poll blocks.
+        expect(!actions.contains("NSWorkspace.shared.frontmostApplication?"), "the poll would read a stale app")
     }
 
     test("the surface is resolved once, not once per poll") {

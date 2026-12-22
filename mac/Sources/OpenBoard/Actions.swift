@@ -419,6 +419,7 @@ enum Actions {
         if target.origin == .claudeDesktop { return false }
         if target.origin == .cursor { return false }
 
+        let front = frontmostBundleID()
         if target.origin == .cmux {
             /*
              Two conditions, and the first one is the one that matters.
@@ -431,12 +432,10 @@ enum Actions {
              into the browser.
 
              That is the precise misdelivery this whole check exists to prevent, and it
-             is why the Terminal branch asks `frontmost of window w` rather than just
-             comparing ttys, and why the VS Code branch asks `isFrontmost`. Asked of
-             `NSWorkspace` rather than of cmux — in-process, no subprocess, and it is the
-             same authority that decides where synthetic input lands.
+             is why every branch here asks which app is in front, and asks macOS rather
+             than cmux: it is the authority that decides where synthetic input lands.
             */
-            guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Cmux.bundleID,
+            guard front == Cmux.bundleID,
                   let cli = Focus.cmuxCLI,
                   let surface = Focus.cmuxSurface(for: target, cli: cli)
             else { return false }
@@ -446,7 +445,7 @@ enum Actions {
         if target.origin == .vscode {
             guard target.entrypoint == "claude-vscode",
                   target.isNamed, let name = target.title,
-                  VSCodeWindows.isFrontmost,
+                  front == VSCodeWindows.bundleID,
                   let windowTitle = VSCodeWindows.focusedTitleNow()
             else { return false }
             return WindowTitle.names(name, in: windowTitle)
@@ -461,7 +460,6 @@ enum Actions {
         //
         // The app has to be the one in front, for the reason the cmux branch gives: a
         // terminal's own front window says nothing about where the keystroke goes.
-        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         if target.origin != .iterm2, front == "com.apple.Terminal" {
             let result = run("""
             tell application "Terminal"
@@ -484,6 +482,14 @@ enum Actions {
         }
 
         return false
+    }
+
+    /// The app in front this instant. Not `NSWorkspace.frontmostApplication`: that only
+    /// changes when the main run loop turns, and this is polled without letting it — so it
+    /// would keep naming the app you pressed the key from.
+    private static func frontmostBundleID() -> String? {
+        let result = run("id of application (path to frontmost application as text)")
+        return result.ok ? result.detail : nil
     }
 
     // MARK: - plumbing

@@ -37,10 +37,6 @@ import ApplicationServices
 enum VSCodeWindows {
     static let bundleID = "com.microsoft.VSCode"
 
-    static var isFrontmost: Bool {
-        NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
-    }
-
     /**
      The title of the window you are looking at, read off the main thread.
 
