@@ -234,7 +234,9 @@ struct SlotView: Identifiable, Equatable {
     var title: String?
     var project: String?
     var surface: String?
-    var age: String?
+    /// When it last reported. Its age is worked out as the row is drawn, or an open menu
+    /// would go on showing the age it had at the last event.
+    var since: Date?
     var sessionID: String?
     var pendingTool: String?
     /// Terminal, cmux, VS Code, or a CLI with no tty.
@@ -334,8 +336,11 @@ struct SlotView: Identifiable, Equatable {
 
     /// The second line, beside the origin badge: the project, brighter than the rest
     /// because it is what tells rows apart, then `SessionDetail`.
-    var detail: Text? {
-        let rest = SessionDetail.line(terminal: surface, age: age, isNamed: isNamed)
+    func detail(at now: Date) -> Text? {
+        let rest = SessionDetail.line(
+            terminal: surface, age: since.map { SessionDetail.age(since: $0, now: now) },
+            isNamed: isNamed
+        )
         guard let project, !project.isEmpty else { return rest.isEmpty ? nil : Text(rest) }
         let name = Text(project).foregroundStyle(.secondary)
         return rest.isEmpty ? name : Text("\(name) · \(rest)")
@@ -345,11 +350,6 @@ struct SlotView: Identifiable, Equatable {
     var path: String? {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return cwd.map { $0.hasPrefix(home) ? "~" + $0.dropFirst(home.count) : $0 }
-    }
-
-    /// Kept for the settings window, which shows one line rather than two.
-    var meta: String {
-        [origin?.rawValue, project, age].compactMap { $0 }.joined(separator: " · ")
     }
 
     static let emptyBoard: [SlotView] = (1...BoardLayout.slotCount).map { SlotView(slot: $0) }

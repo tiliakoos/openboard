@@ -430,6 +430,11 @@ func runRowDetailTests() {
     test("the detail line survives missing pieces") {
         // A session can reach the board with no tty and no age at all.
         expectEqual(SessionDetail.line(terminal: nil, age: nil, isNamed: false), "")
+        let now = Date()
+        let ages = [-5, 42, 60, 3599, 3600, 90_000].map {
+            SessionDetail.age(since: now.addingTimeInterval(-$0), now: now)
+        }
+        expectEqual(ages, ["0s", "42s", "1m", "59m", "1h", "1d"])
         // No stray separators when only one part is present.
         expectEqual(
             SessionDetail.line(terminal: "", age: "3m", isNamed: false),

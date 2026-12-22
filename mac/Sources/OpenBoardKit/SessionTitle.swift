@@ -429,6 +429,15 @@ public enum SessionDetail {
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
     }
+
+    /// "42s", "12m", "3h", "2d".
+    public static func age(since date: Date, now: Date) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(date)))
+        if seconds < 60 { return "\(seconds)s" }
+        if seconds < 3600 { return "\(seconds / 60)m" }
+        if seconds < 86400 { return "\(seconds / 3600)h" }
+        return "\(seconds / 86400)d"
+    }
 }
 
 /**

@@ -566,13 +566,7 @@ struct SessionRow: View {
                 if slot.isOccupied {
                     HStack(spacing: 5) {
                         if let origin = slot.origin { OriginBadge(origin: origin) }
-                        if let detail = slot.detail {
-                            detail
-                                .font(.system(size: 11))
-                                .foregroundStyle(.tertiary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
+                        RowDetail(session: slot)
                     }
                 }
             }
@@ -691,13 +685,7 @@ struct OffBoardRow: View {
                     .truncationMode(.tail)
                 HStack(spacing: 5) {
                     if let origin = session.origin { OriginBadge(origin: origin) }
-                    if let detail = session.detail {
-                        detail
-                            .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
+                    RowDetail(session: session)
                     if session.isHeld {
                         Text("taken off")
                             .font(.system(size: 11))
@@ -716,6 +704,23 @@ struct OffBoardRow: View {
         .padding(.horizontal, 8)
         .frame(height: Self.height)
         .contentShape(.rect)
+    }
+}
+
+/// The rest of a row's second line, its age counting on while the menu is open.
+struct RowDetail: View {
+    let session: SlotView
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            if let detail = session.detail(at: context.date) {
+                detail
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
     }
 }
 

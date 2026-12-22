@@ -2927,7 +2927,7 @@ final class BoardController: ObservableObject {
             title: title ?? cwd.map { URL(fileURLWithPath: $0).lastPathComponent },
             project: project,
             surface: entrypoint,
-            age: at.map(Self.age(of:)),
+            since: at,
             sessionID: sessionID,
             origin: SessionOrigin.from(entrypoint: entrypoint, tty: nil, host: .unknown),
             entrypoint: entrypoint,
@@ -2958,7 +2958,7 @@ final class BoardController: ObservableObject {
             project: t3Projects[entry.sessionID] ?? entry.cwd.map(Self.projectName),
             surface: entry.tty.map { $0.replacingOccurrences(of: "/dev/", with: "") }
                 ?? entry.entrypoint,
-            age: Self.age(of: entry.updatedAt),
+            since: entry.updatedAt,
             sessionID: entry.sessionID,
             pendingTool: entry.pendingTool,
             origin: SessionOrigin.from(
@@ -2984,13 +2984,5 @@ final class BoardController: ObservableObject {
         ProjectName.of(path: path, home: FileManager.default.homeDirectoryForCurrentUser.path) {
             FileManager.default.fileExists(atPath: $0 + "/.git")
         }
-    }
-
-    private static func age(of date: Date) -> String {
-        let seconds = Int(Date().timeIntervalSince(date))
-        if seconds < 60 { return "\(seconds)s" }
-        if seconds < 3600 { return "\(seconds / 60)m" }
-        if seconds < 86400 { return "\(seconds / 3600)h" }
-        return "\(seconds / 86400)d"
     }
 }
