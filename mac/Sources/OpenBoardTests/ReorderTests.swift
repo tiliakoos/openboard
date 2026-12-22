@@ -185,4 +185,18 @@ func runReorderTests() {
         expect(move("ghost", beside: "a", below: true, in: rows) == nil)
         expect(move("a", beside: "a", below: true, in: rows) == nil)
     }
+
+    test("a move is one RPC frame, by section") {
+        for (isPinned, type) in [(true, "thread.pin.reorder"), (false, "thread.active.reorder")] {
+            let data = T3Code.reorderRequest(
+                T3Code.SidebarMove(threadID: "t1", isPinned: isPinned, key: "h"), commandID: "openboard:abc"
+            )
+            let object = try Harness.require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            expectEqual(object["tag"] as? String, "orchestration.dispatchCommand")
+            let payload = try Harness.require(object["payload"] as? [String: Any])
+            expectEqual(payload["type"] as? String, type)
+            expectEqual(payload["threadId"] as? String, "t1")
+            expectEqual(payload["orderKey"] as? String, "h")
+        }
+    }
 }

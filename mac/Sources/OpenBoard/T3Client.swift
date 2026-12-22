@@ -2,7 +2,7 @@ import Foundation
 import OpenBoardKit
 
 /**
- The network half of `T3Code`: find T3's server, read its threads, answer a prompt.
+ The network half of `T3Code`: find T3's server, read its threads, send it commands.
 
  An actor so the fetch and the decode never run on the main actor — the snapshot carries
  every thread, and a slow T3 must not be able to stall painting the pad or a key press.
@@ -92,12 +92,30 @@ actor T3Client {
         }
     }
 
-    /**
-     Answer one pending request: a single RPC over T3's WebSocket, then close.
+    /// Answer one pending request.
+    func respond(threadID: String, requestID: String, decision: String) async -> T3Code.CommandResult {
+        await send { commandID in
+            T3Code.respondRequest(
+                threadID: threadID, requestID: requestID, decision: decision, commandID: commandID
+            )
+        }
+    }
 
-     Five seconds, then give up — the key press that asked is waiting on nothing else.
+    /// Move threads in T3's sidebar, one after another. Stops at the first T3 refuses.
+    func reorder(_ moves: [T3Code.SidebarMove]) async -> T3Code.CommandResult {
+        for move in moves {
+            let result = await send { T3Code.reorderRequest(move, commandID: $0) }
+            guard result == .sent else { return result }
+        }
+        return .sent
+    }
+
+    /**
+     One command: a single RPC over T3's WebSocket, then close.
+
+     Five seconds, then give up — whoever asked is waiting on nothing else.
      */
-    func respond(threadID: String, requestID: String, decision: String) async -> T3Code.RespondResult {
+    private func send(_ frame: (_ commandID: String) -> Data) async -> T3Code.CommandResult {
         guard let token = T3Code.readToken() else { return .failed("no token") }
         guard let runtime = T3Code.readRuntime(), SessionRegistry.processIsAlive(runtime.pid) else {
             return .failed("T3 Code is not running")
@@ -128,12 +146,7 @@ actor T3Client {
             task.cancel(with: .normalClosure, reason: nil)
         }
 
-        let frame = T3Code.respondRequest(
-            threadID: threadID,
-            requestID: requestID,
-            decision: decision,
-            commandID: "openboard:\(UUID().uuidString)"
-        )
+        let frame = frame("openboard:\(UUID().uuidString)")
         do {
             try await task.send(.string(String(decoding: frame, as: UTF8.self)))
             while true {

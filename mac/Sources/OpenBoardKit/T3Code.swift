@@ -557,7 +557,7 @@ public enum T3Code {
         }
     }
 
-    // MARK: - approve and reject
+    // MARK: - commands
 
     /**
      One Effect-RPC request: `orchestration.dispatchCommand` with a
@@ -572,26 +572,40 @@ public enum T3Code {
         decision: String,
         commandID: String
     ) -> Data {
+        commandRequest([
+            "type": "runtime-request.respond",
+            "commandId": commandID,
+            "threadId": threadID,
+            "requestId": requestID,
+            "decision": decision,
+        ])
+    }
+
+    /// Move a thread within its section of T3's sidebar — see `sidebarMoves`.
+    public static func reorderRequest(_ move: SidebarMove, commandID: String) -> Data {
+        commandRequest([
+            "type": move.isPinned ? "thread.pin.reorder" : "thread.active.reorder",
+            "commandId": commandID,
+            "threadId": move.threadID,
+            "orderKey": move.key,
+        ])
+    }
+
+    private static func commandRequest(_ payload: [String: Any]) -> Data {
         let request: [String: Any] = [
             "_tag": "Request",
             "id": rpcID,
             "tag": "orchestration.dispatchCommand",
             "headers": [Any](),
-            "payload": [
-                "type": "runtime-request.respond",
-                "commandId": commandID,
-                "threadId": threadID,
-                "requestId": requestID,
-                "decision": decision,
-            ],
+            "payload": payload,
         ]
         return (try? JSONSerialization.data(withJSONObject: request, options: [.sortedKeys])) ?? Data()
     }
 
-    /// A respond connection sends one request, so it waits for one answer.
+    /// A command connection sends one request, so it waits for one answer.
     private static let rpcID = "1"
 
-    public enum RespondResult: Sendable, Equatable {
+    public enum CommandResult: Sendable, Equatable {
         case sent
         case failed(String)
     }
@@ -602,7 +616,7 @@ public enum T3Code {
      Nil means keep reading: a frame can be a `Pong`, a `Chunk`, or the answer to someone
      else's request, and the server may batch several messages into one JSON array.
      */
-    public static func exitOutcome(fromFrame data: Data) -> RespondResult? {
+    public static func exitOutcome(fromFrame data: Data) -> CommandResult? {
         guard let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
         let messages = (object as? [[String: Any]]) ?? [(object as? [String: Any])].compactMap { $0 }
         for message in messages {
