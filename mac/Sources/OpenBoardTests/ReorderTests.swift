@@ -288,4 +288,44 @@ func runReorderTests() {
         registry.putBack(sessionID: "s7")
         expectEqual(registry.listedWaiting(now: later).map(\.sessionID), ["s7"])
     }
+
+    // MARK: - the drag
+
+    typealias Row = RowDrag.Row
+
+    func target(_ from: Int, _ rowsDown: Double, in rows: [Row]) -> Int {
+        RowDrag.target(from: from, offset: rowsDown * 44, rowHeight: 44, rows: rows)
+    }
+
+    test("a dragged row lands on the nearest row of its own lane") {
+        let rows = [
+            Row(lane: "pinned"), Row(lane: "pinned"),
+            Row(lane: "active"), Row(lane: "active"), Row(lane: "active"), Row(lane: nil),
+        ]
+        expectEqual(target(2, 0.4, in: rows), 2)
+        expectEqual(target(2, 0.6, in: rows), 3)
+        expectEqual(target(2, 20, in: rows), 4, "never past the last of its lane")
+        expectEqual(target(4, -20, in: rows), 2, "nor above the pinned ones")
+        expectEqual(target(1, -1, in: rows), 0)
+        expectEqual(target(5, -3, in: rows), 5, "a row with no lane does not move")
+        expectEqual((0...5).map { RowDrag.shift(of: $0, from: 1, to: 3) }, [0, 0, -1, -1, 0, 0])
+        expectEqual((0...5).map { RowDrag.shift(of: $0, from: 4, to: 2) }, [0, 0, 1, 1, 0, 0])
+    }
+
+    test("a row jumps over a group, and a group's rows stay inside it") {
+        let member = Row(lane: "pinned", block: "g")
+        let rows = [
+            Row(lane: "pinned"), member, member, Row(lane: "pinned", block: "g", isMovable: false),
+            Row(lane: "pinned"),
+        ]
+        expectEqual(target(0, 1, in: rows), 0, "nearer its own place than past the group")
+        expectEqual(target(0, 2, in: rows), 3)
+        expectEqual(target(0, 3, in: rows), 3)
+        expectEqual(target(4, -1, in: rows), 4)
+        expectEqual(target(4, -2, in: rows), 1)
+        expectEqual(target(4, -4, in: rows), 0)
+        expectEqual(target(1, 9, in: rows), 2, "not past the member T3 keeps no place for")
+        expectEqual(target(2, -9, in: rows), 1)
+        expectEqual(target(3, -1, in: rows), 3)
+    }
 }
