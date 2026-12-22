@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /**
- The smallest SVG path parser that covers this catalog.
+ The smallest SVG path parser that covers this catalog: M L H V C A Z.
 
  Written rather than pulled in: the alternative was a dependency for ~150 lines of
  well-specified string walking, in a project whose whole build story is "no
@@ -13,8 +13,6 @@ public enum SVGPath {
         let path = CGMutablePath()
         var current = CGPoint.zero
         var start = CGPoint.zero
-        /// Last cubic control point, for S's implied reflection.
-        var lastControl: CGPoint?
 
         var scanner = Tokenizer(d)
         var command: Character = "M"
@@ -34,25 +32,21 @@ public enum SVGPath {
                 path.move(to: current)
                 start = current
                 command = effective == "m" ? "l" : "L"
-                lastControl = nil
 
             case "L", "l":
                 guard let x = scanner.number(), let y = scanner.number() else { return path }
                 current = effective == "l" ? CGPoint(x: current.x + x, y: current.y + y) : CGPoint(x: x, y: y)
                 path.addLine(to: current)
-                lastControl = nil
 
             case "H", "h":
                 guard let x = scanner.number() else { return path }
                 current = CGPoint(x: effective == "h" ? current.x + x : x, y: current.y)
                 path.addLine(to: current)
-                lastControl = nil
 
             case "V", "v":
                 guard let y = scanner.number() else { return path }
                 current = CGPoint(x: current.x, y: effective == "v" ? current.y + y : y)
                 path.addLine(to: current)
-                lastControl = nil
 
             case "C", "c":
                 guard let x1 = scanner.number(), let y1 = scanner.number(),
@@ -63,31 +57,6 @@ public enum SVGPath {
                 let c2 = CGPoint(x: relative ? current.x + x2 : x2, y: relative ? current.y + y2 : y2)
                 let end = CGPoint(x: relative ? current.x + x : x, y: relative ? current.y + y : y)
                 path.addCurve(to: end, control1: c1, control2: c2)
-                lastControl = c2
-                current = end
-
-            case "S", "s":
-                guard let x2 = scanner.number(), let y2 = scanner.number(),
-                      let x = scanner.number(), let y = scanner.number() else { return path }
-                let relative = effective == "s"
-                // The first control point mirrors the previous curve's second one.
-                let c1 = lastControl.map {
-                    CGPoint(x: 2 * current.x - $0.x, y: 2 * current.y - $0.y)
-                } ?? current
-                let c2 = CGPoint(x: relative ? current.x + x2 : x2, y: relative ? current.y + y2 : y2)
-                let end = CGPoint(x: relative ? current.x + x : x, y: relative ? current.y + y : y)
-                path.addCurve(to: end, control1: c1, control2: c2)
-                lastControl = c2
-                current = end
-
-            case "Q", "q":
-                guard let x1 = scanner.number(), let y1 = scanner.number(),
-                      let x = scanner.number(), let y = scanner.number() else { return path }
-                let relative = effective == "q"
-                let c = CGPoint(x: relative ? current.x + x1 : x1, y: relative ? current.y + y1 : y1)
-                let end = CGPoint(x: relative ? current.x + x : x, y: relative ? current.y + y : y)
-                path.addQuadCurve(to: end, control: c)
-                lastControl = nil
                 current = end
 
             case "A", "a":
@@ -102,13 +71,11 @@ public enum SVGPath {
                     rx: rx, ry: ry, rotation: rotation,
                     largeArc: largeArc != 0, sweep: sweep != 0
                 )
-                lastControl = nil
                 current = end
 
             case "Z", "z":
                 path.closeSubpath()
                 current = start
-                lastControl = nil
 
             default:
                 // Unknown command: skip its numbers rather than spinning.
@@ -165,7 +132,7 @@ public enum SVGPath {
         if !sweep, delta > 0 { delta -= 2 * .pi }
         if sweep, delta < 0 { delta += 2 * .pi }
 
-        var transform = CGAffineTransform(translationX: cx, y: cy)
+        let transform = CGAffineTransform(translationX: cx, y: cy)
             .rotated(by: phi)
             .scaledBy(x: rx, y: ry)
         path.addArc(

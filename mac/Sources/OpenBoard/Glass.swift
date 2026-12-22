@@ -21,10 +21,8 @@ import SwiftUI
  The reface began by putting glass on every section card, every button and every show
  card, which is precisely the over-application that warning describes — a settings pane
  scrolling under a title bar *is* the content layer, however nicely it renders. It was
- pulled back to three things:
+ pulled back to two things:
 
- - **The popover's keycaps.** A menu floating over another app, and the caps are the
-   controls in it.
  - **The blocked row**, tinted, because there orange is the message.
  - **The show cards**, which are the only buttons in the app that are a surface rather
    than a label.
@@ -36,14 +34,6 @@ import SwiftUI
  menu-bar dots, the LED preview. Those are the values the pad is emitting, and a
  material that tints and refracts by definition changes what they claim. This app's one
  rule is that the swatch and the key agree.
-
- ## Not stacked
-
- Glass on glass is explicitly out: the effect samples what is behind it, so a card
- inside a card produces a muddy double-refraction rather than depth. Where a group of
- shapes sit near each other — the popover's keycaps — they go inside a
- `GlassEffectContainer`, which is what lets them share one sampling pass and blend at
- the edges instead of fighting.
  */
 extension View {
     /**
@@ -101,24 +91,6 @@ extension View {
             }
         } else {
             buttonStyle(.bordered)
-        }
-    }
-}
-
-extension View {
-    /**
-     A keycap drawn as glass, in whatever shape it has.
-
-     Only the flat variant — the popover's. The settings window's caps stay moulded
-     plastic on purpose: that window is a *picture of the pad*, and a photograph of an
-     object should look like the object rather than like the operating system.
-     */
-    @ViewBuilder
-    func glassCap(isFlat: Bool, shape: AnyShape) -> some View {
-        if isFlat, #available(macOS 26.0, *) {
-            glassEffect(.regular.interactive(), in: shape)
-        } else {
-            self
         }
     }
 }

@@ -969,20 +969,6 @@ struct BoardCapView: View {
     let action: KeyAction?
     let isSelected: Bool
     /**
-     Drop the moulded-plastic finish.
-
-     The settings window is a picture *of the pad*, so there the gradients and the
-     contact shadow are the point — it should read as the object on your desk. The menu
-     bar popover is a menu: it sits over whatever you were doing, at a glance, and
-     fifteen little lit plastic objects in it is noise pretending to be realism.
-
-     Same geometry either way. Only the material changes, so the two surfaces can never
-     disagree about which key is where — which is the whole reason there is one view
-     here rather than two.
-     */
-    var isFlat: Bool = false
-
-    /**
      Key geometry, from the hardware rather than from the grid.
 
      Every cap on the pad is **square** — 1U — and the MIC is a 2U: twice the width,
@@ -1018,14 +1004,11 @@ struct BoardCapView: View {
                 if !isRound, let icon = KeycapCatalog.icon(forCap: capID ?? "") {
                     KeycapIconView(icon: icon)
                         .frame(width: 18, height: 18)
-                        // Ink on a white cap; the label color on a flat one, which has
-                        // to invert with the system appearance rather than stay black.
-                        //
                         // A concrete `Color`, never `AnyShapeStyle`. The icon is drawn
                         // in a `Canvas` with `.style(.foreground)`, and an erased style
                         // does not resolve there — the shapes render as nothing and the
                         // caps come out empty.
-                        .foregroundStyle(isFlat ? Color.primary : Color(RGB(0x1A1A1A)))
+                        .foregroundStyle(Color(RGB(0x1A1A1A)))
                 }
                 if !label.isEmpty {
                     Text(label)
@@ -1040,7 +1023,6 @@ struct BoardCapView: View {
             if isSelected { selectionRing }
         }
         .frame(width: width, height: side)
-        .glassCap(isFlat: isFlat, shape: shape)
         .contentShape(shape)
     }
 
@@ -1067,25 +1049,13 @@ struct BoardCapView: View {
             .fill(fill)
             // A contact shadow: short, tight, close underneath. Keys sit *on* the
             // plate, they do not hover above it, and a soft blur around each one is
-            // what turned fifteen objects into a cloud. Flat keys cast nothing.
+            // what turned fifteen objects into a cloud.
             .shadow(
-                color: .black.opacity(isFlat ? 0 : (isStick || isTouch ? 0.28 : 0.13)),
-                radius: isFlat ? 0 : 1.5,
-                y: isFlat ? 0 : 1
+                color: .black.opacity(isStick || isTouch ? 0.28 : 0.13), radius: 1.5, y: 1
             )
     }
 
     private var fill: AnyShapeStyle {
-        if isFlat {
-            // Clear only where the glass actually lands. `glassCap` is a no-op below
-            // macOS 26, so clearing unconditionally would have left the popover's caps
-            // invisible on every system this package still deploys to — the fill *is*
-            // the cap there.
-            if #available(macOS 26.0, *) {
-                return AnyShapeStyle(Color.clear)
-            }
-            return AnyShapeStyle(Color.primary.opacity(isRound ? 0.16 : 0.08))
-        }
         if isStick || isTouch {
             return AnyShapeStyle(RadialGradient(
                 colors: [Color(RGB(0x3C3C40)), Color(RGB(0x151518)), Color(RGB(0x08080A))],
