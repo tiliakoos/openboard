@@ -196,8 +196,8 @@ final class BoardModel: ObservableObject {
         apply(next)
     }
 
-    func resetToDefaults() {
-        apply(PreferencesStore.shared.reset())
+    func resetColors() {
+        updatePreferences { $0.states = Preferences.default.states }
     }
 
     /// Replace the visible board. Called from the session store as hooks arrive.

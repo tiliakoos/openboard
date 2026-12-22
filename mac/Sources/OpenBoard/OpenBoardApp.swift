@@ -206,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         t3TokenChanged: { [weak self] in self?.controller?.t3TokenChanged() },
         previewState: { [weak self] state in self?.controller?.preview(state) },
         resetColors: { [weak self] in
-            self?.board.resetToDefaults()
+            self?.board.resetColors()
             self?.controller?.bindingsChanged()
         },
         beginCalibration: { [weak self] in self?.controller?.beginCalibrationCapture() },

@@ -710,11 +710,4 @@ public final class PreferencesStore: @unchecked Sendable {
         // replaces the inode, so the mode is reapplied after every save.
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
-
-    public func reset(url: URL? = nil) -> Preferences {
-        let fresh = Preferences.default
-        save(fresh, url: url, immediately: true)
-        cached = fresh
-        return fresh
-    }
 }
