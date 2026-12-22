@@ -4,7 +4,7 @@ import OpenBoardKit
 /**
  The network half of `T3Code`: find T3's server, read its threads, send it commands.
 
- An actor so the fetch and the decode never run on the main actor — the snapshot carries
+ An actor so the fetch and the decode never run on the main actor — a snapshot can carry
  every thread, and a slow T3 must not be able to stall painting the pad or a key press.
  What the threads *mean* is decided in `T3Code.State`, which the controller owns.
 
@@ -32,7 +32,7 @@ actor T3Client {
 
     init() {
         let configuration = URLSessionConfiguration.ephemeral
-        // Ten seconds to the first byte. The snapshot is the whole thread list,
+        // Ten seconds to the first byte. The snapshot can be the whole thread list,
         // and a busy T3 often takes longer than two seconds to start sending it.
         // Two seconds cancelled the request, and the retry piled more of the same
         // work on the server. Idle, this returns in well under a second.
@@ -41,7 +41,9 @@ actor T3Client {
         session = URLSession(configuration: configuration)
     }
 
-    func poll() async -> Poll {
+    /// `full` asks for every thread. Otherwise T3 leaves out idle subagents and all but the
+    /// newest settled threads, as it does for its own sidebar.
+    func poll(full: Bool) async -> Poll {
         guard let token = T3Code.readToken() else { return .unavailable(.noToken) }
         guard let runtime = T3Code.readRuntime() else {
             checkedPID = nil
@@ -72,7 +74,13 @@ actor T3Client {
             }
         }
 
-        var request = URLRequest(url: origin.appending(path: "api/orchestration/shell"))
+        var shell = origin.appending(path: "api/orchestration/shell")
+        if !full {
+            shell.append(queryItems: ["omitIdleSubagents", "omitOlderSettled"].map {
+                URLQueryItem(name: $0, value: "1")
+            })
+        }
+        var request = URLRequest(url: shell)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(String(T3Code.protocolVersion), forHTTPHeaderField: "x-t3-orchestration-protocol")
         do {

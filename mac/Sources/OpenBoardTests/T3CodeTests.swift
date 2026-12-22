@@ -37,12 +37,19 @@ func runT3CodeTests() {
 
     func snapshot(
         _ threads: [[String: Any]],
-        projects: [[String: Any]] = [["id": "p1", "title": "Repo", "workspaceRoot": "/repo"]]
+        projects: [[String: Any]] = [["id": "p1", "title": "Repo", "workspaceRoot": "/repo"]],
+        short: Bool = false
     ) throws -> T3Code.ShellSnapshot {
-        let object: [String: Any] = [
+        var object: [String: Any] = [
             "schemaVersion": 1, "snapshotSequence": 7,
             "threads": threads, "archivedThreads": [], "projects": projects,
         ]
+        if short {
+            object["olderSettled"] = [
+                "before": "2026-12-01T00:00:00.000Z", "asOfSequence": 7,
+                "counts": [["projectId": "p1", "count": 1]],
+            ] as [String: Any]
+        }
         let data = try JSONSerialization.data(withJSONObject: object)
         return try JSONDecoder().decode(T3Code.ShellSnapshot.self, from: data)
     }
@@ -449,5 +456,64 @@ func runT3CodeTests() {
             expect(false, "a connection defect must fail")
             return
         }
+    }
+
+    // MARK: - the short list
+
+    test("every thread is read first and every ten minutes, the short list in between") {
+        var state = T3Code.State()
+        expect(state.needsFullRead(now: now), "nothing read yet")
+        _ = state.apply(try snapshot([thread("a"), thread("b")]), now: now)
+        expect(!state.needsFullRead(now: now.addingTimeInterval(599)))
+        _ = state.apply(try snapshot([thread("a")], short: true), now: now.addingTimeInterval(599))
+        expect(state.needsFullRead(now: now.addingTimeInterval(600)), "a short list does not count")
+        _ = state.reset()
+        expect(state.needsFullRead(now: now), "given up on: start again")
+    }
+
+    test("an old settled thread reopened after short lists is not a finished run or a sent message") {
+        let old: [String: Any] = [
+            "status": "completed", "latestUserAuthoredMessageAt": "2026-11-01T10:00:00.000Z",
+        ]
+        var state = T3Code.State()
+        _ = state.apply(
+            try snapshot([thread("a"), thread("old", old.merging(["settledOverride": "settled"]) { $1 })]),
+            now: now
+        )
+        _ = state.apply(try snapshot([thread("a")], short: true), now: now)
+        let reopened = state.apply(try snapshot([thread("a"), thread("old", old)], short: true), now: now)
+        expectEqual(events(reopened), [])
+        expect(!reopened.promptSubmitted, "dictation goes on")
+    }
+
+    test("the thread count includes those a short list leaves out") {
+        var state = T3Code.State()
+        _ = state.apply(try snapshot([thread("a"), thread("b"), thread("c")]), now: now)
+        _ = state.apply(try snapshot([thread("a")], short: true), now: now)
+        expectEqual(state.threadCount, 3)
+        _ = state.apply(try snapshot([thread("a"), thread("new")], short: true), now: now)
+        _ = state.apply(try snapshot([thread("a"), thread("new")], short: true), now: now)
+        expectEqual(state.threadCount, 4)
+        _ = state.apply(try snapshot([thread("a")]), now: now)
+        expectEqual(state.threadCount, 1)
+    }
+
+    test("a settled thread a short list leaves out still holds its group's place") {
+        func at(_ minute: Int, _ fields: [String: Any] = [:]) -> [String: Any] {
+            fields.merging(["createdAt": "2026-12-20T10:\(minute):00.000Z"]) { $1 }
+        }
+        let first = thread("a1", at(10, ["group": ["id": "a"], "settledOverride": "settled"]))
+        let listed = [
+            thread("b1", at(20, ["group": ["id": "b"]])), thread("a2", at(30, ["group": ["id": "a"]])),
+        ]
+        func order(_ update: T3Code.Update) -> [String] { update.sidebar.rows().map(\.threadID) }
+
+        var state = T3Code.State()
+        let full = order(state.apply(try snapshot([first] + listed), now: now))
+        for _ in 0..<2 {
+            expectEqual(order(state.apply(try snapshot(listed, short: true), now: now)), full)
+        }
+        // Gone from the full list too, it no longer counts.
+        expectEqual(order(state.apply(try snapshot(listed), now: now)), full.reversed())
     }
 }

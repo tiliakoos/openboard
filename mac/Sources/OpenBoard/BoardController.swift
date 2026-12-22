@@ -1331,7 +1331,7 @@ final class BoardController: ObservableObject {
      */
     private func pollT3() async -> Duration {
         let asked = ContinuousClock.now
-        let result = await t3Client.poll()
+        let result = await t3Client.poll(full: t3.needsFullRead(now: Date()))
         t3PollTimings.append(ContinuousClock.now - asked)
         // A token change restarted the loop while this was in flight; the new loop asks
         // again, and two loops applying snapshots would emit everything twice.
@@ -1346,7 +1346,7 @@ final class BoardController: ObservableObject {
         case let .snapshot(snapshot):
             let update = t3.apply(snapshot, now: Date())
             emissions = update.emissions
-            status = .connected(threads: snapshot.threads.count)
+            status = .connected(threads: t3.threadCount)
             // Before the events, so a thread's first row already carries its name.
             titlesChanged = update.titles != t3Titles || update.projects != t3Projects
                 // Not `updatedAt`: it moves with every running thread, and the row's age

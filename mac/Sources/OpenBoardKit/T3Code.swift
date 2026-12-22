@@ -30,6 +30,9 @@ public enum T3Code {
     /// How long the server may be gone before its keys are given up. T3 quits and
     /// relaunches itself on every update, and that must not cost the greens.
     public static let serverGrace: TimeInterval = 60
+    /// Every thread can be thousands and costs T3 half a second to list, so the reads in
+    /// between ask for the short list, which has every thread that can hold a key.
+    static let fullReadInterval: TimeInterval = 600
 
     // MARK: - the wire
 
@@ -65,8 +68,15 @@ public enum T3Code {
      decode and blank the board; as a string it maps to idle and gets logged once.
     */
     public struct ShellSnapshot: Decodable, Sendable {
+        /// Only there when the list was asked for without older settled threads and idle
+        /// subagents. A T3 too old to know the question sends every thread, without it.
+        struct OlderSettled: Decodable, Sendable {}
+
         public let threads: [ThreadShell]
         public let projects: [ProjectShell]
+        let olderSettled: OlderSettled?
+
+        var isFull: Bool { olderSettled == nil }
     }
 
     public struct ProjectShell: Decodable, Sendable {
@@ -291,9 +301,16 @@ public enum T3Code {
         /// Every eligible thread's phase as of the last snapshot, so one put on a key by
         /// hand can start being tracked from where it actually is.
         var current: [String: Tracked] = [:]
-        /// Every thread in the last snapshot, eligible or not — the baseline a run or a
-        /// sent message is detected against.
+        /// Every thread in any snapshot so far, eligible or not — the baseline a run or a
+        /// sent message is detected against. A short list leaves settled threads out, and
+        /// one reopened later must still not look like a run that just ended.
         var seen: [String: Seen] = [:]
+        /// Group members T3's sidebar does not list. One can hold its group's place, so it
+        /// is kept when a short list leaves it out.
+        var unlistedMembers: [Placed] = []
+        var fullReadAt: Date?
+        /// How many threads T3 has, those a short list leaves out included.
+        public private(set) var threadCount = 0
         /// False until the first snapshot after a (re)start. That snapshot claims only
         /// threads that are working, waiting on you, or still running something in the
         /// background: eighteen historical greens are a history, not a board.
@@ -311,6 +328,13 @@ public enum T3Code {
         /// has been answered — in T3 or anywhere else.
         public func pendingRequestID(forSession sessionID: String) -> String? {
             T3Code.threadID(fromSession: sessionID).flatMap { tracked[$0]?.requestID }
+        }
+
+        /// Whether the next read should be every thread, not the short list: the first, for
+        /// `seen`, and one every `fullReadInterval`, for what changed among those left out.
+        public func needsFullRead(now: Date) -> Bool {
+            guard primed, let fullReadAt else { return true }
+            return now.timeIntervalSince(fullReadAt) >= T3Code.fullReadInterval
         }
 
         /**
@@ -334,11 +358,20 @@ public enum T3Code {
             )
             var update = Update()
             update.sidebar = SidebarSnapshot(snapshot, now: now)
+            if snapshot.isFull {
+                fullReadAt = now
+                threadCount = snapshot.threads.count
+            } else {
+                let present = Set(snapshot.threads.map(\.id))
+                update.sidebar.threads += unlistedMembers.filter { !present.contains($0.id) }
+            }
+            unlistedMembers = update.sidebar.threads.filter { !$0.isListed }
             var eligible = Set<String>()
             current = [:]
 
             for thread in snapshot.threads {
                 let previous = seen[thread.id]
+                if previous == nil, !snapshot.isFull { threadCount += 1 }
                 seen[thread.id] = Seen(
                     runID: thread.latestRunId,
                     userMessageAt: thread.latestUserAuthoredMessageAt
