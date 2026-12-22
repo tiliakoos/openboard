@@ -690,8 +690,6 @@ final class BoardController: ObservableObject {
             openSettingsWindow()
         case .reset:
             forgetAllSessions()
-        case .off:
-            Task { await allKeysOff() }
         case .approve, .reject:
             let decision: Actions.Decision = action == .approve ? .approve : .reject
             let outcome = Actions.respond(decision, slots: model.slots)
@@ -1266,24 +1264,6 @@ final class BoardController: ObservableObject {
             if let found = statusButton(in: child) { return found }
         }
         return nil
-    }
-
-    /// Every key dark, without forgetting anything.
-    private func allKeysOff() async {
-        guard deviceIsOpen else { return }
-        lastKeys = [:]
-        let calibration = model.calibration
-        var batch: [[Data]] = []
-        for slot in 1...BoardLayout.slotCount {
-            guard let physical = calibration.physicalSlot(for: slot) else { continue }
-            if let thread = try? CodexProtocol.ThreadState(
-                physicalSlot: physical, color: RGB(0), brightness: 0, effect: .off, speed: 0
-            ) {
-                batch.append(device.prepare(threads: [thread]))
-            }
-        }
-        try? await device.write(batch: batch)
-        lastKeys = [:]
     }
 
     /// Release the socket and the device handle. Without this the socket file is left

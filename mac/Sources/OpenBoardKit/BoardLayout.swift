@@ -159,7 +159,6 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
     case sync
     case settings = "ui"
     case reset
-    case off
     case approve
     case reject
     case snippet
@@ -210,7 +209,6 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
         case .sync: "repaint board"
         case .settings: "open settings"
         case .reset: "forget sessions"
-        case .off: "all keys off"
         case .approve: "approve"
         case .reject: "reject"
         case .snippet: "type snippet"
