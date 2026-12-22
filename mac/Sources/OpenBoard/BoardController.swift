@@ -2492,6 +2492,7 @@ final class BoardController: ObservableObject {
                 // trusting them until the next full write. Over-counts if a lap's write
                 // timed out meanwhile, which costs one extra paint.
                 lastRing = nil
+                for thread in changed { lastKeys[thread.id] = nil }
                 // Once at once; a pad that keeps not answering is retried by the
                 // resident loop, not in a tight loop of 600ms waits.
                 if !retriedTimeout { repaintWanted = true }
