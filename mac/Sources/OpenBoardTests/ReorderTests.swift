@@ -251,4 +251,41 @@ func runReorderTests() {
         expect(!registry.place(sessionID: "a", beside: "ghost", below: true))
         expect(!registry.place(sessionID: "a", beside: "a", below: true))
     }
+
+    // MARK: - without the pad
+
+    test("off the board, everything is shown but what was taken off and idle chats") {
+        let shown = SessionRegistry.isShownWithoutPad
+        expect(shown(.working, false, false))
+        expect(shown(.done, false, false))
+        expect(!shown(.working, true, false), "taken off by hand")
+        expect(!shown(.idle, false, false), "only seen listed")
+        expect(shown(.idle, false, true), "put back by hand")
+    }
+
+    test("a session with no key can be taken off and put back, and nobody loses a key") {
+        var registry = SessionRegistry()
+        for i in 1...7 { _ = registry.claim(sessionID: "s\(i)", state: .working, now: start, isAlive: alwaysAlive) }
+        expect(registry.hold(sessionID: "s7"))
+        registry.release(sessionID: "s1")
+        expect(registry.rebalance(now: start, isAlive: alwaysAlive).isEmpty, "held stays off")
+
+        _ = registry.claim(sessionID: "s8", state: .working, now: start, isAlive: alwaysAlive)
+        expect(registry.putBack(sessionID: "s7"))
+        expect(registry.rebalance(now: start, isAlive: alwaysAlive).isEmpty)
+        expectEqual(registry.entries.count, 6)
+        registry.release(sessionID: "s2")
+        expectEqual(registry.rebalance(now: start, isAlive: alwaysAlive).map(\.entry.sessionID), ["s7"])
+        expect(!registry.hold(sessionID: "s7"), "on a key now: that is bench")
+    }
+
+    test("one put back by hand stays listed after its half hour") {
+        var registry = SessionRegistry()
+        for i in 1...7 { _ = registry.claim(sessionID: "s\(i)", state: .working, now: start, isAlive: alwaysAlive) }
+        registry.setState(sessionID: "s7", to: .done, now: start)
+        let later = start.addingTimeInterval(3600)
+        expect(registry.listedWaiting(now: later).isEmpty)
+        registry.putBack(sessionID: "s7")
+        expectEqual(registry.listedWaiting(now: later).map(\.sessionID), ["s7"])
+    }
 }

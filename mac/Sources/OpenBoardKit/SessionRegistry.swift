@@ -131,13 +131,23 @@ public struct SessionRegistry: Sendable, Equatable {
 
     /**
      The waiting sessions the off-board list shows: those worth listing, and every one
-     taken off by hand however long ago it finished — the list is its only way back onto
-     a key. Dismissed ones are hidden.
+     taken off or put back by hand however long ago it finished — the list is its only way
+     back onto a key. Dismissed ones are hidden.
      */
     public func listedWaiting(now: Date = Date()) -> [Entry] {
         waiting.filter {
-            !$0.dismissed && ($0.held || Self.isWorthListing($0.state, since: $0.updatedAt, now: now))
+            !$0.dismissed && ($0.held || $0.pinned || Self.isWorthListing($0.state, since: $0.updatedAt, now: now))
         }
+    }
+
+    /**
+     Whether a session without a key is still shown with the others while the pad is away.
+
+     There are no keys to run out of then, so everything on the off-board list is, except
+     one taken off by hand and an idle chat only seen listed — unless put back by hand.
+     */
+    public static func isShownWithoutPad(_ state: SessionState, held: Bool, pinned: Bool) -> Bool {
+        !held && (pinned || state != .idle)
     }
 
     /// Whether a change of state brings a dismissed session back: a new turn, or a
@@ -496,7 +506,8 @@ public struct SessionRegistry: Sendable, Equatable {
      Run after anything that can free a key or change who is entitled to one: a release,
      a state change, and on the resident loop, which is what lets a finished key's grace
      run out. A session taken off (`held`) or dismissed by hand is skipped, and so is one
-     not worth listing (`isWorthListing`): a freed key goes to something you would see.
+     not worth listing (`isWorthListing`) unless put back by hand: a freed key goes to
+     something you would see.
 
      Terminates: every placement either fills a free key, drops a dead entry, or moves a
      strictly lower-standing session off the board.
@@ -510,8 +521,8 @@ public struct SessionRegistry: Sendable, Equatable {
         for _ in 0..<(slotCount * 4 + waiting.count) {
             let order = waiting.indices
                 .filter {
-                    !waiting[$0].held && !waiting[$0].dismissed
-                        && Self.isWorthListing(waiting[$0].state, since: waiting[$0].updatedAt, now: now)
+                    !waiting[$0].held && !waiting[$0].dismissed && (waiting[$0].pinned
+                        || Self.isWorthListing(waiting[$0].state, since: waiting[$0].updatedAt, now: now))
                 }
                 .sorted { Self.precedes(waiting[$0], waiting[$1]) }
             var next: (index: Int, pick: (slot: Int, mode: ClaimMode))?
@@ -810,6 +821,30 @@ public struct SessionRegistry: Sendable, Equatable {
         let benched = Self.parked(removeFromBoard(at: index), held: true)
         waiting.append(benched)
         return benched
+    }
+
+    /// `bench` for a session that is already waiting: one shown without a key while the
+    /// pad is away.
+    @discardableResult
+    public mutating func hold(sessionID: String) -> Bool {
+        guard let index = waiting.firstIndex(where: { $0.sessionID == sessionID }) else { return false }
+        waiting[index].held = true
+        waiting[index].pinned = false
+        return true
+    }
+
+    /**
+     Undo `bench` or `hold`: show a waiting session again, by hand. `rebalance` gives it a
+     free key if there is one. With none it stays waiting, and nobody loses a key for it —
+     that is `assign`.
+     */
+    @discardableResult
+    public mutating func putBack(sessionID: String) -> Bool {
+        guard let index = waiting.firstIndex(where: { $0.sessionID == sessionID }) else { return false }
+        waiting[index].held = false
+        waiting[index].dismissed = false
+        waiting[index].pinned = true
+        return true
     }
 
     /**
