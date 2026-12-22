@@ -182,7 +182,6 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
     case voiceTap = "voice-tap"
     case voiceTalk = "voice-talk"
     case voiceToggle = "voice-toggle"
-    case countdown
     /// Open the menu bar dropdown — the same panel a click on the status item gives.
     case popover = "menu"
     /// Next / previous tab, and the arrow keys — what the joystick is for.
@@ -221,7 +220,6 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
         case .voiceTap: "tap to dictate"
         case .voiceTalk: "hold to dictate"
         case .voiceToggle: "toggle voice"
-        case .countdown: "fun mode"
         case .popover: "open the menu"
         case .tabForward: "next tab"
         case .tabBack: "previous tab"
@@ -242,12 +240,11 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
     public var long: String {
         switch self {
         case .approve: "approve pending prompt (⏎)"
-        case .reject: "reject pending prompt (⎋) / cancel fun mode"
+        case .reject: "reject pending prompt (⎋)"
         case .snippet: "type snippet at cursor"
         case .newtabCmux: "new cmux tab (in the workspace you are in)"
         case .newWorkspaceCmux: "new cmux workspace (cmux's own ⌘N)"
         case .voiceTalk: "hold to dictate (needs voice.mode=hold)"
-        case .countdown: "FUN MODE — play the video, lights follow"
         case .popover: "open the menu bar dropdown"
         case .tabForward: "next tab (⌘⇧])"
         case .tabBack: "previous tab (⌘⇧[)"
@@ -286,8 +283,8 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
      What the joystick can usefully be bound to.
 
      Curated rather than `allCases`. A direction on a stick is a *navigation* gesture,
-     and offering it "fun mode" or "forget all sessions" is offering a way to make a
-     mistake with your thumb — the whole list has to be things it makes sense to do
+     and offering it "forget all sessions" is offering a way to make a mistake with your
+     thumb — the whole list has to be things it makes sense to do
      four of, one per direction.
      */
     public static var forJoystick: [KeyAction] {
@@ -303,7 +300,7 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
         "ACT08": .snippet,
         "ACT09": .newtab,
         "ACT10": .voiceTap,
-        "ACT12": .countdown,
+        "ACT12": .enter,
         "ENC": .settings,
     ]
 }

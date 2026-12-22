@@ -10,24 +10,19 @@ import OpenBoardKit
  Automation has no "request access" API. macOS raises the consent dialog when something
  tries to drive the target, and `AEDeterminePermissionToAutomateTarget(askUserIfNeeded:)`
  is that attempt without the side effect of sending a real command. But it can only ask
- about a *running* process: System Events is launch-on-demand and QuickTime Player is
- not running unless you opened it, so the honest answer for both is usually "cannot
- tell", and no dialog ever appears.
+ about a *running* process, and System Events is launch-on-demand, so the honest answer
+ is usually "cannot tell", and no dialog ever appears.
 
  So the sequence is: start the target, ask, put it back. Each step exists because
  skipping it produces a permission that can never be granted from inside the app —
- which is how these two rows sat at "not running" indefinitely with an Open button that
+ which is how its row sat at "not running" indefinitely with an Open button that
  led to a System Settings pane where OpenBoard was not yet listed.
 
  ## Leaving things as they were found
 
  A target this launched is quit again afterwards; a target that was already running is
- left alone. Quitting QuickTime out from under someone watching a video would be a
- worse bug than the permission it was fixing.
-
- QuickTime is launched hidden and without activation. It still briefly exists — there
- is no way to drive an app that is not running — but it does not steal focus, and it is
- gone by the time the sheet closes.
+ left alone. It is launched hidden and without activation, so it does not steal focus, and
+ it is gone by the time the sheet closes.
  */
 @MainActor
 enum AutomationRequest {
@@ -50,15 +45,11 @@ enum AutomationRequest {
      own, for anything scriptable on the system. It has no window, no Dock icon and no
      state. Left running afterwards on purpose, for the same reason — it will stop
      itself, and stopping a system helper this app did not start is not its business.
-
-     Optional targets are skipped. QuickTime Player has a window and a Dock icon, and
-     launching it every time the settings pane opens, to answer a question about a
-     feature nobody may ever use, would be indefensible.
      */
     static func wakeProbeableTargets(
-        targets: [(name: String, bundleID: String, optional: Bool)] = PermissionProbe.automationTargets
+        targets: [(name: String, bundleID: String)] = PermissionProbe.automationTargets
     ) async {
-        for target in targets where !target.optional {
+        for target in targets {
             guard !isRunning(bundleID: target.bundleID) else { continue }
             // Terminal is not launch-on-demand — it is an app someone opens. Waking it
             // is only correct for the faceless kind, so this is limited to targets that
@@ -74,17 +65,13 @@ enum AutomationRequest {
      Sequential rather than concurrent, deliberately: these raise system dialogs, and
      two at once stack on top of each other with no indication that answering one leaves
      another behind it.
-
-     Optional targets are not asked for at all. They prompt themselves the first time
-     their feature runs, at the moment the user has just chosen to use it — which
-     explains the dialog far better than a settings button ever could.
      */
     static func requestAll(
-        targets: [(name: String, bundleID: String, optional: Bool)] = PermissionProbe.automationTargets,
+        targets: [(name: String, bundleID: String)] = PermissionProbe.automationTargets,
         current: [String: PermissionProbe.Status]
     ) async -> [Result] {
         var results: [Result] = []
-        for target in targets where !target.optional {
+        for target in targets {
             if current[target.name]?.isGranted == true {
                 results.append(Result(name: target.name, status: .granted))
                 continue
@@ -95,7 +82,7 @@ enum AutomationRequest {
     }
 
     private static func request(
-        _ target: (name: String, bundleID: String, optional: Bool)
+        _ target: (name: String, bundleID: String)
     ) async -> PermissionProbe.Status {
         let wasRunning = isRunning(bundleID: target.bundleID)
         if !wasRunning {
@@ -130,9 +117,8 @@ enum AutomationRequest {
     /**
      Start the target without it taking over the screen.
 
-     System Events has no interface and appears nowhere. QuickTime Player does, so it is
-     hidden and not activated — the window exists for the second or two this takes and
-     never comes forward.
+     Hidden and not activated: a terminal's window exists for the second or two this takes
+     and never comes forward.
      */
     private static func launchQuietly(bundleID: String) async -> Bool {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {

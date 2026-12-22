@@ -20,39 +20,14 @@ func runPermissionCoverageTests() {
         _ = report.accessibility
         _ = report.bluetooth
         expect(report.automation.keys.contains("Terminal"))
-        expect(report.automation.keys.contains("QuickTime Player"))
-        expect(report.automation.keys.contains("iTerm2"))
     }
 
-    test("iTerm2 automation is first-class, like Terminal, when iTerm2 is installed") {
-        // On a machine with iTerm2, the jump feature it drives is not optional, and
-        // neither is asking for it: an ungranted iTerm2 must be woken and asked for up
-        // front, exactly like Terminal, not deferred to whenever the feature first
-        // runs. Without iTerm2 the target must flip to optional — invisible rather
-        // than counted as missing — so the assertion follows the environment the
-        // suite actually runs on (CI runners have no iTerm2).
-        guard let target = PermissionProbe.automationTargets.first(where: { $0.bundleID == "com.googlecode.iterm2" }) else {
-            expect(false, "iTerm2 is not in automationTargets")
-            return
-        }
-        expectEqual(target.name, "iTerm2")
+    test("iTerm2 automation is asked for exactly where iTerm2 is installed") {
+        // Installed, it is as required as Terminal; elsewhere it must not be listed, or it
+        // would count as missing. CI runners have no iTerm2.
         let installed = NSWorkspace.shared
             .urlForApplication(withBundleIdentifier: "com.googlecode.iterm2") != nil
-        if installed {
-            expect(!target.optional, "iTerm2 must not be optional once it is installed")
-        } else {
-            expect(target.optional, "iTerm2 must stay optional while it is not installed")
-        }
-    }
-
-    test("QuickTime automation stays optional — it is the novelty, not iTerm2") {
-        // The contrast is the point: QuickTime's grant is a courtesy for a party trick,
-        // never asked for up front and never counted as missing.
-        guard let target = PermissionProbe.automationTargets.first(where: { $0.bundleID == "com.apple.QuickTimePlayerX" }) else {
-            expect(false, "QuickTime Player is not in automationTargets")
-            return
-        }
-        expect(target.optional, "QuickTime must stay optional regardless of iTerm2's installed-ness")
+        expectEqual(PermissionProbe.inspect().automation.keys.contains("iTerm2"), installed)
     }
 
     test("Bluetooth is not required for the board to work") {
@@ -152,11 +127,11 @@ func runPermissionStatusTests() {
             automation: [
                 "System Events": .unavailable,   // asleep, almost certainly granted
                 "Terminal": .granted,
-                "QuickTime Player": .denied,
+                "iTerm2": .denied,
             ],
             checkedAt: Date()
         )
-        expectEqual(report.missing, ["Automation → QuickTime Player"])
+        expectEqual(report.missing, ["Automation → iTerm2"])
         expect(report.coreIsReady, "automation must not gate lighting or keys")
     }
 

@@ -84,7 +84,6 @@ public struct Preferences: Equatable, Sendable {
     public var encoder: Encoder
     public var joystick: Joystick
     public var ambient: Ambient
-    public var countdown: Countdown
     public var entrypoints: [String]
     public var scrollLines: Int
     public var staleHours: Int
@@ -236,64 +235,6 @@ public struct Preferences: Equatable, Sendable {
         }
     }
 
-    public struct Countdown: Equatable, Sendable {
-        /// Fires each cue early, to cancel a ~86ms ring write plus audio latency.
-        public var leadMs: Int
-        public var introFlashSec: Double
-        public var introFlashColor: RGB
-        /// The pre-flash countdown bar on the keys.
-        ///
-        /// Cold and dim on purpose: it has to build toward the flash and then lose to
-        /// it, so it must never approach the reveal's brightness or its hue.
-        public var introEnabled: Bool
-        public var introColorKeys: RGB
-        public var introBrightness: Double
-        public var introTrail: Double
-        /// Lifts every brightness in the show for a lit room. See `Countdown.lift` for
-        /// why this is a gamma curve and not a multiplier.
-        ///
-        /// No longer has a control. It was a slider nobody moves twice — the answer is
-        /// "bright enough for the room you are in", which is one decision per room, not
-        /// per viewing. Fixed at the value this pad was tuned to, and still readable
-        /// from `config.json` for a genuinely darker or brighter one.
-        public var gain: Double
-        /// Where the video and its analysis live. Empty means "work it out" — beside
-        /// the app, then the source tree it was built from.
-        public var mediaDir: String
-
-        public init(
-            leadMs: Int = 70,
-            introFlashSec: Double = 13.2,
-            introFlashColor: RGB = RGB(0xFF2D95),
-            introEnabled: Bool = true,
-            introColorKeys: RGB = RGB(0x1B2A6B),
-            // 0.6, matching `Countdown.introFrame`'s own default and the reasoning in
-            // its comment. This shipped as 0.3 — the value lib/countdown.cjs passed —
-            // and at 0.3 the bar renders *backwards* on offbeats: the leading key is
-            // 0.3 x 0.6 = 0.18 against a 0.2 trail, so the front edge is dimmer than
-            // its own tail on half the frames. At 0.6 the lead, the trail and the empty
-            // keys land in three different `step()` buckets on every frame.
-            introBrightness: Double = 0.6,
-            introTrail: Double = 0.2,
-            // 2, not the authored 1. The show is watched in a lit room with the pad an
-            // arm's length away, and at 1 the quiet passages are invisible from there.
-            // The curve is what makes this safe to raise: it lifts the quiet end without
-            // crushing the loud one, so the dynamics survive. See `Countdown.lift`.
-            gain: Double = 2,
-            mediaDir: String = ""
-        ) {
-            self.leadMs = leadMs
-            self.introFlashSec = introFlashSec
-            self.introFlashColor = introFlashColor
-            self.introEnabled = introEnabled
-            self.introColorKeys = introColorKeys
-            self.introBrightness = introBrightness
-            self.introTrail = introTrail
-            self.gain = gain
-            self.mediaDir = mediaDir
-        }
-    }
-
     public static let `default` = Preferences(
         states: Dictionary(
             uniqueKeysWithValues: SessionState.allCases.map { ($0.rawValue, $0.defaultAppearance) }
@@ -309,7 +250,6 @@ public struct Preferences: Equatable, Sendable {
         encoder: Encoder(),
         joystick: Joystick(),
         ambient: Ambient(),
-        countdown: Countdown(),
         entrypoints: Array(Eligibility.defaultEntrypoints).sorted(),
         scrollLines: 3,
         staleHours: 12,
@@ -335,7 +275,6 @@ public struct Preferences: Equatable, Sendable {
         encoder: Encoder,
         joystick: Joystick,
         ambient: Ambient,
-        countdown: Countdown,
         entrypoints: [String],
         scrollLines: Int,
         staleHours: Int,
@@ -360,7 +299,6 @@ public struct Preferences: Equatable, Sendable {
         self.encoder = encoder
         self.joystick = joystick
         self.ambient = ambient
-        self.countdown = countdown
         self.entrypoints = entrypoints
         self.scrollLines = scrollLines
         self.staleHours = staleHours
@@ -556,33 +494,6 @@ extension Preferences {
             }
         }
 
-        if let countdown = json["countdown"] as? [String: Any] {
-            if let lead = countdown["leadMs"] as? Int { result.countdown.leadMs = lead }
-            if let sec = countdown["introFlashSec"] as? Double {
-                result.countdown.introFlashSec = sec
-            }
-            if let color = parseColor(countdown["introFlashColor"]) {
-                result.countdown.introFlashColor = color
-            }
-            // Clamped on the way in: a stored 0 would blank the entire show, and a
-            // hand-edited 20 would flatten it to maximum on every beat.
-            if let value = countdown["gain"] as? Double, value > 0 {
-                result.countdown.gain = min(4, max(0.25, value))
-            }
-            // Nested one level down, matching lib/countdown.cjs's `cfg.intro`.
-            if let intro = countdown["intro"] as? [String: Any] {
-                if let enabled = intro["enabled"] as? Bool { result.countdown.introEnabled = enabled }
-                if let color = parseColor(intro["color"]) { result.countdown.introColorKeys = color }
-                if let value = intro["brightness"] as? Double {
-                    result.countdown.introBrightness = value
-                }
-                if let value = intro["trail"] as? Double { result.countdown.introTrail = value }
-            }
-            if let dir = countdown["mediaDir"] as? String {
-                result.countdown.mediaDir = dir
-            }
-        }
-
         /*
          The stored list is only a choice if it differs from what the app wrote itself.
 
@@ -698,19 +609,6 @@ extension Preferences {
                     "effect": ambient.fixed.effect.rawValue,
                     "brightness": ambient.fixed.brightness,
                     "speed": ambient.fixed.speed,
-                ],
-            ],
-            "countdown": [
-                "leadMs": countdown.leadMs,
-                "introFlashSec": countdown.introFlashSec,
-                "introFlashColor": Int(countdown.introFlashColor.value),
-                "gain": countdown.gain,
-                "mediaDir": countdown.mediaDir,
-                "intro": [
-                    "enabled": countdown.introEnabled,
-                    "color": Int(countdown.introColorKeys.value),
-                    "brightness": countdown.introBrightness,
-                    "trail": countdown.introTrail,
                 ],
             ],
             "entrypoints": entrypoints,

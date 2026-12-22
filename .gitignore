@@ -8,13 +8,6 @@ calibration.json
 probe.jsonl
 *.tmp
 
-# Fun mode media: the video is 87MB and not ours to redistribute; the WAV is derived
-# from it. analysis.json IS committed — it is small, and regenerating it needs the video.
-the-final-countdown/*.mp4
-the-final-countdown/*.m4v
-the-final-countdown/*.mov
-the-final-countdown/*.wav
-
 # Swift build output and the assembled bundle — rebuild with mac/tools/build-app.sh
 mac/.build/
 mac/dist/

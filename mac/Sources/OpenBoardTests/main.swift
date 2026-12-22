@@ -86,13 +86,11 @@ runClaudeVoiceTests()
 // The settings window itself.
 runSelectionColorTests()
 runSettingsPersistenceTests()
-runITerm2SettingsUITests()
 runSuiteWiringTests()
 
 // Lighting behaviour.
 runAmbientTests()
 runLapTests()
-runCountdownTests()
 
 // Everything carried over from the Node version, unchanged on purpose.
 runPortFidelityTests()

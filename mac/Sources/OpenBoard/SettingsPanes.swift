@@ -69,28 +69,12 @@ struct DevicePane: View {
                         "Bluetooth", "reading the pad's battery level",
                         status: permissions.bluetooth, pane: "Privacy_Bluetooth"
                     )
-                    // iTerm2's row would nag anyone who does not use iTerm2 at all.
-                    // `optional` now already tracks whether iTerm2 is installed, but
-                    // `optional` only ever changes what a rendered row *says* — the
-                    // "when needed" label further down — not whether a row appears at
-                    // all. Every entry in `automationTargets` gets a row from this
-                    // `ForEach`, so filtering iTerm2 out here when it is not installed
-                    // is still the only thing making it invisible rather than merely
-                    // quiet; `automation(bundleID:)` itself is already harmless either
-                    // way.
-                    ForEach(
-                        PermissionProbe.automationTargets.filter {
-                            $0.bundleID != "com.googlecode.iterm2"
-                                || NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleID) != nil
-                        },
-                        id: \.bundleID
-                    ) { target in
+                    ForEach(PermissionProbe.automationTargets, id: \.bundleID) { target in
                         permissionRow(
                             "Automation → \(target.name)", why(automating: target.name),
                             status: permissions.automation[target.name] ?? .unknown,
                             pane: "Privacy_Automation",
-                            subject: target.name,
-                            optional: target.optional
+                            subject: target.name
                         )
                     }
                 }
@@ -126,10 +110,6 @@ struct DevicePane: View {
                      running" beside an Open button leading to a pane where OpenBoard was
                      not yet listed, because it had never asked for anything.
 
-                     QuickTime is not in this. It prompts itself the first time fun mode
-                     opens the video, which is the better moment — the user has just
-                     asked for the thing the dialog is about.
-
                      Shown only while there is something to ask for. Once the required
                      targets have answered the button is not a control, it is a leftover.
                      */
@@ -141,8 +121,7 @@ struct DevicePane: View {
                         .disabled(requestingAutomation)
                         .help("Asks macOS for permission to drive System Events and the "
                             + "terminals press-to-jump raises — Terminal, and iTerm2 when "
-                            + "installed. QuickTime is not included — fun mode asks for "
-                            + "that itself the first time you play it.")
+                            + "installed.")
                     }
 
                     if !permissions.missing.isEmpty {
@@ -306,22 +285,15 @@ struct DevicePane: View {
     /**
      Nothing left to ask about.
 
-     Optional targets do not count. QuickTime Player prompts itself the first time fun
-     mode runs, so it is never something this button could obtain — leaving it in the
-     sum meant the button stayed on screen forever, offering to do a thing it would then
-     skip.
-
      A denial counts as settled: macOS will not re-prompt once someone has said no, and
      only System Settings can undo it. `unavailable` does not — that is a target asleep
      rather than an answer, and `refresh()` wakes it before this is read.
      */
     private var automationSettled: Bool {
-        PermissionProbe.automationTargets
-            .filter { !$0.optional }
-            .allSatisfy { target in
-                let status = permissions.automation[target.name] ?? .unknown
-                return status == .granted || status == .denied
-            }
+        PermissionProbe.automationTargets.allSatisfy { target in
+            let status = permissions.automation[target.name] ?? .unknown
+            return status == .granted || status == .denied
+        }
     }
 
     /**
@@ -329,12 +301,12 @@ struct DevicePane: View {
 
      The summary afterwards matters more than it looks. Each target produces a *system*
      dialog, and someone who clicks through two of them has no idea which they answered
-     which way — least of all when one of them briefly opened QuickTime Player. So the
-     result is stated rather than left to be inferred from two dots changing colour.
+     which way. So the result is stated rather than left to be inferred from two dots
+     changing colour.
 
      A denial is reported without alarm. Automation is optional: without System Events
-     the snippet keys stop working, without QuickTime fun mode does, and neither is the
-     board. Painting a refusal red would imply something is broken that is not.
+     the snippet keys stop working, and that is not the board. Painting a refusal red would
+     imply something is broken that is not.
      */
     private func requestAutomation() {
         requestingAutomation = true
@@ -611,16 +583,12 @@ struct DevicePane: View {
         }
     }
 
-    /// What each automation target is actually for. All three said "jumping to a chat",
-    /// which is true of one of them: System Events types every snippet and sends every
-    /// ⏎, and QuickTime only ever plays the countdown.
+    /// What each automation target is actually for: System Events types every snippet and
+    /// sends every ⏎, the terminals are only raised.
     private func why(automating target: String) -> String {
         switch target {
         case "System Events": "typing snippets, ⏎ and ⎋, arrow keys"
-        case "Terminal": "jumping to a chat"
-        case "iTerm2": "jumping to a chat"
-        // Names the feature, because that is the whole answer to "do I need this?".
-        case "QuickTime Player": "fun mode only — macOS asks the first time you play it"
+        case "Terminal", "iTerm2": "jumping to a chat"
         default: "driving \(target)"
         }
     }
@@ -628,8 +596,7 @@ struct DevicePane: View {
     private func permissionRow(
         _ name: String, _ why: String,
         status: PermissionProbe.Status, pane: String,
-        subject: String? = nil,
-        optional: Bool = false
+        subject: String? = nil
     ) -> some View {
         HStack(spacing: 10) {
             Circle()
@@ -640,12 +607,7 @@ struct DevicePane: View {
                 Text(why).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            // An optional target that has not answered is not missing anything —
-            // macOS asks the first time the feature runs. "not running" invited people
-            // to go and fix a permission that was never a problem.
-            Text(optional && !status.isGranted && status != .denied
-                 ? "when needed"
-                 : label(for: status))
+            Text(label(for: status))
                 .font(.system(size: 11).monospaced())
                 .foregroundStyle(.secondary)
                 .help(hint(for: status, name: subject ?? name) ?? "")

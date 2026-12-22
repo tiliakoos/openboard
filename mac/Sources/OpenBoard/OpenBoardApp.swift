@@ -88,8 +88,6 @@ struct BoardCommands: Sendable {
     /// Returns false if the observation was rejected — a partial or contradictory
     /// capture must never be written.
     var saveCalibration: @MainActor ([Int]) -> Bool = { _ in false }
-    /// Fun mode. Calling it while it runs cancels it.
-    var playCountdown: @MainActor () -> Void = {}
     /// Take a session off the board, or out of the menu bar with the pad away. It keeps
     /// running and stays listed off the board, and is not put back by itself until it
     /// asks for attention.
@@ -168,8 +166,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppPaths.migrateIfNeeded().forEach { name in
             Log.write("migrated \(name) out of ~/.claude/openboard")
         }
-        // Exists before anyone is told to put anything in it.
-        AppPaths.ensureMedia()
         super.init()
     }
 
@@ -218,7 +214,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         saveCalibration: { [weak self] observed in
             self?.controller?.saveCalibration(observed: observed) ?? false
         },
-        playCountdown: { [weak self] in self?.controller?.playCountdown() },
         takeOff: { [weak self] session in self?.controller?.takeOff(sessionID: session) },
         putBack: { [weak self] session in self?.controller?.putBack(sessionID: session) },
         place: { [weak self] session, target, below in

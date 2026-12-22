@@ -135,8 +135,7 @@ public enum PadFrames {
    and the app's resident loop exists to cope; the virtual pad is for exercising
    everything else, and a simulated outage would be a feature pretending to be a bug.
  - **Acks are instant** unless `ackLatencyMs` is set. A ring write on hardware
-   measures ~86ms, and fun mode's scheduling is built around that — set a latency
-   before trusting anything time-shaped.
+   measures ~86ms, so set a latency before trusting anything time-shaped.
  */
 public final class VirtualPad: PadTransport, @unchecked Sendable {
     /// Everything a renderer needs, decoded from the exact bytes written.

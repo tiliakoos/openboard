@@ -303,7 +303,7 @@ public enum KeycapCatalog {
         "ACT08": "MAGIC",
         "ACT09": "TERM",
         "ACT10": "MIC",
-        "ACT12": "PARTY",
+        "ACT12": "CODEX",
         "ENC": "SETUP",
     ]
 }

@@ -64,42 +64,6 @@ public enum AppPaths {
         return base.appendingPathComponent("Logs/\(folder)")
     }
 
-    /// The fun mode library: one subfolder per video, each holding the video file and
-    /// the `analysis.json` that drives the lights. Kept out of the repo and out of the
-    /// bundle — a video is ~90MB and belongs to whoever downloaded it, not to the app.
-    public static func media(
-        env: [String: String] = ProcessInfo.processInfo.environment
-    ) -> URL {
-        state(env: env).appendingPathComponent("Media")
-    }
-
-    /// Created empty at launch. A folder you can be told to drop a video into is a
-    /// place; a path in a README that does not exist yet is an instruction to guess.
-    @discardableResult
-    public static func ensureMedia(
-        env: [String: String] = ProcessInfo.processInfo.environment
-    ) -> URL {
-        let url = media(env: env)
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
-    }
-
-    /// The video folders inside the library, by name. Files and dotfiles are skipped:
-    /// only a directory can hold both halves of a video.
-    public static func mediaLibrary(
-        env: [String: String] = ProcessInfo.processInfo.environment
-    ) -> [String] {
-        let root = media(env: env)
-        let contents = (try? FileManager.default.contentsOfDirectory(
-            at: root, includingPropertiesForKeys: [.isDirectoryKey]
-        )) ?? []
-        return contents
-            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
-            .map { $0.lastPathComponent }
-            .filter { !$0.hasPrefix(".") }
-            .sorted()
-    }
-
     /// Where everything used to be. Still read, so an existing install keeps working
     /// until it is migrated — and so the hook helper can fall back to it.
     public static func legacyState(

@@ -35,8 +35,6 @@ final class BoardController: ObservableObject {
     private var reassertTask: Task<Void, Never>?
     /// Holds the calibration legend on the keys while the capture sheet is open.
     private var calibrationTask: Task<Void, Never>?
-    /// Fun mode, while it owns the pad.
-    private var countdown: CountdownPlayer?
     private lazy var pushToTalk = PushToTalk(
         log: { Log.write($0) },
         timedOut: { [weak self] key in self?.holdTimedOut(key) }
@@ -695,15 +693,6 @@ final class BoardController: ObservableObject {
         case .off:
             Task { await allKeysOff() }
         case .approve, .reject:
-            // Reject doubles as the cancel while fun mode runs, and cancelling wins.
-            // The pad is showing a light show rather than the board, so there is no
-            // prompt visible to answer — sending ⎋ to whatever is behind the video
-            // would reject something the user cannot see.
-            if action == .reject, countdown?.isRunning == true {
-                Log.write("key \(key): cancelling fun mode")
-                countdown?.cancel()
-                return
-            }
             let decision: Actions.Decision = action == .approve ? .approve : .reject
             let outcome = Actions.respond(decision, slots: model.slots)
             switch outcome {
@@ -839,11 +828,6 @@ final class BoardController: ObservableObject {
             let result = Actions.arrow(direction)
             Log.write(result.ok ? "key \(key): arrow \(direction.rawValue)"
                                 : "key \(key): \(result.detail)")
-
-        case .countdown:
-            // Pressing it again stops it, so the key that starts the show can always
-            // end it — `playCountdown` toggles.
-            playCountdown()
         }
     }
 
@@ -2390,12 +2374,6 @@ final class BoardController: ObservableObject {
             lastPaintLog = Log.changed("paint", last: lastPaintLog, to: "deferred — calibrating")
             return
         }
-        // Fun mode owns the whole pad, status included. It was asked for explicitly and
-        // it repaints the real board when it ends.
-        guard countdown?.isRunning != true else {
-            lastPaintLog = Log.changed("paint", last: lastPaintLog, to: "deferred — fun mode")
-            return
-        }
 
         let dark = lightsAreOut
         if dark != isDark {
@@ -2623,41 +2601,6 @@ final class BoardController: ObservableObject {
      painting underneath: the ring and the six keys are separate RPCs, so status is
      never suspended for a show, only the ring is borrowed.
      */
-    /**
-     Fun mode.
-
-     Owns the whole pad for the length of the song, status included. `paint()` stands
-     down while it runs — the same rule the calibration capture uses, for the same
-     reason: two writers produce a fight nobody can read.
-     */
-    func playCountdown() {
-        guard deviceIsOpen else { return }
-        if countdown?.isRunning == true {
-            countdown?.cancel()
-            return
-        }
-        let player = CountdownPlayer(
-            device: device,
-            log: { Log.write($0) },
-            finished: { [weak self] in
-                guard let self else { return }
-                self.countdown = nil
-                self.model.funModeRunning = false
-                self.ringBusyUntil = .distantPast
-                self.lastKeys = [:]
-                Task { await self.paint() }
-            }
-        )
-        guard player.start(preferences: model.preferences) else { return }
-        countdown = player
-        model.funModeRunning = true
-        lastRing = nil
-        lastKeys = [:]
-        // The ring belongs to the show for the duration; a status repaint mid-song
-        // restarts the firmware's animation and reads as flicker.
-        ringBusyUntil = Date().addingTimeInterval(400)
-    }
-
     func play(show: Show, sessionID: String? = nil) {
         guard runningShow == nil else {
             Log.write("show \(show.name): ignored, \(runningShow ?? "another") is playing")

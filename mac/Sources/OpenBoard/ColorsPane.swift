@@ -6,8 +6,7 @@ import SwiftUI
 
  This was two tabs, Keys & Colors and Fun, and the split did not survive the question
  "which one holds the ring?". The ring is a color the board shows; so are the laps that
- fire on it, the toy shows, and the countdown. They were filed under Fun because they
- are animated, which is a fact about *how* they light rather than about what they are.
+ fire on it and the toy shows. They were filed under Fun because they are animated, which is a fact about *how* they light rather than about what they are.
 
  These are **hardware** colors: the swatch and the LED are the same number. So the
  editor offers the real ones as presets and any hex besides, but no system color picker,
@@ -23,7 +22,7 @@ import SwiftUI
  values that are set once and then left.
 
  Ordered by how often a thing is touched rather than by how it is implemented: colors,
- how long they stay, the ring, then fun mode.
+ how long they stay, then the ring.
  */
 struct ColorsPane: View {
     @EnvironmentObject private var board: BoardModel
@@ -150,34 +149,6 @@ struct ColorsPane: View {
         )
     }
 
-    // MARK: - fun mode
-
-    /// Both halves are required: the analysis without the video has nothing to sync to,
-    /// and the video without the analysis has nothing to sync *with*.
-    private var mediaPresent: Bool {
-        guard let media = Countdown.mediaDirectory(
-            configured: board.preferences.countdown.mediaDir
-        ) else { return false }
-        return Countdown.loadAnalysis(directory: media) != nil
-            && Countdown.findVideo(directory: media) != nil
-    }
-
-    /// The song the Play button would start. Falls back to a bare verb rather than a
-    /// guess: with no media there is no song to name, and the button is disabled anyway.
-    private var selectedSong: String {
-        guard let media = Countdown.mediaDirectory(
-            configured: board.preferences.countdown.mediaDir
-        ) else { return "" }
-        return Countdown.songTitle(media.lastPathComponent)
-    }
-
-    /// Only a *refusal* is worth warning about. QuickTime reports nothing useful while
-    /// it is not running, which is the normal state before fun mode starts — treating
-    /// that as missing would be a permanent false alarm on a working machine.
-    private var permissionMissing: Bool {
-        PermissionProbe.automation(bundleID: "com.apple.QuickTimePlayerX") == .denied
-    }
-
     // MARK: - body
 
     var body: some View {
@@ -203,11 +174,6 @@ struct ColorsPane: View {
 
                 PaneHeader("The ring", "The outer light, which summarises the whole board.")
                 ringSection
-
-                // Kept: "Fun mode" says nothing, and this one takes over the entire
-                // board — including status — for four minutes.
-                PaneHeader("Fun mode", "Takes over the whole pad, status included, for the song.")
-                funSection
             }
             .padding(22)
         }
@@ -424,44 +390,6 @@ struct ColorsPane: View {
         .padding(.vertical, 7)
     }
 
-    private var funSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Button(board.funModeRunning ? "Stop"
-                        : selectedSong.isEmpty ? "Play" : "Play \(selectedSong)") {
-                    commands.playCountdown()
-                }
-                .disabled(!board.device.isUsable || !mediaPresent)
-                if board.funModeRunning {
-                    ProgressView().controlSize(.small)
-                }
-                Spacer(minLength: 0)
-            }
-
-            if !mediaPresent {
-                Text("No video installed — put one in \(AppPaths.media().path).")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Color(RGB(0xFF6A00)))
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                // Said here as well as in the log, because a deliberately dark pad and a
-                // broken one look identical — two early runs were cancelled at 3 and 10
-                // beats, well before it was going to light.
-                Text(
-                    "The ring stays dark for the first "
-                        + "\(String(format: "%.1f", board.preferences.countdown.introFlashSec))s."
-                )
-                .font(.system(size: 11.5))
-                .foregroundStyle(.secondary)
-            }
-
-            if permissionMissing {
-                Text("Needs Automation → QuickTime Player, on the Device pane.")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Color(RGB(0xFF6A00)))
-            }
-        }
-    }
 }
 
 /**

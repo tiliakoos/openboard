@@ -162,12 +162,6 @@ app in place, which keeps permissions, the login item and hook paths working.
 The log contains session names and working-directory paths. It never leaves the machine,
 but check it before pasting it anywhere.
 
-## Fun mode
-
-One action plays a video full-screen and drives the pad in time with it. The video is not
-included; the beat map for Europe's *The Final Countdown* is. See
-[the-final-countdown](the-final-countdown/) for setup and for mapping your own songs.
-
 ## Development
 
 A SwiftPM package in `mac/`, built without Xcode. The inner loop is `mac/tools/reload.sh`;

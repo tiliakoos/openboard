@@ -33,44 +33,6 @@ func runSelectionColorTests() {
 }
 
 /**
- The iTerm2 Automation row must not nag a machine that does not have iTerm2.
-
- `PermissionProbe.automationTargets` is a compiled-in array `SettingsPanes`' `ForEach`
- renders one row per entry. `optional` (checked in `PermissionTests.swift`) now tracks
- whether iTerm2 is installed, but it only ever changes what a rendered row *says* — the
- row itself still rendered unconditionally before this guard, which is exactly the
- "demand permission for an app that is not installed" failure the design forbids.
- `SettingsPanes.swift` lives in the `OpenBoard` executable target, which `OpenBoardTests`
- cannot `import` (same constraint `FocusITerm2Tests.swift` documents), so this reads the
- source instead.
- */
-func runITerm2SettingsUITests() {
-    let root = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()      // OpenBoardTests
-        .deletingLastPathComponent()      // Sources
-        .appendingPathComponent("OpenBoard")
-    let settingsPanes = (try? String(
-        contentsOf: root.appendingPathComponent("SettingsPanes.swift"), encoding: .utf8
-    )) ?? ""
-
-    test("the scan actually reads SettingsPanes.swift") {
-        expect(!settingsPanes.isEmpty, "SettingsPanes.swift did not read — the scan is checking nothing")
-    }
-
-    test("the automation row list is filtered so an absent iTerm2 renders no row") {
-        expect(
-            settingsPanes.contains("urlForApplication(withBundleIdentifier: $0.bundleID) != nil"),
-            "expected an installed-app check guarding the iTerm2 automation row"
-        )
-        expect(settingsPanes.contains("com.googlecode.iterm2"))
-    }
-
-    test("iTerm2's automation row explains itself like Terminal's") {
-        expect(settingsPanes.contains("case \"iTerm2\": \"jumping to a chat\""))
-    }
-}
-
-/**
  A control that changes nothing.
 
  `BoardModel` is the display copy. Writing to it redraws the settings window and does
@@ -81,7 +43,7 @@ func runITerm2SettingsUITests() {
  The whole Board pane was missing it: keycap, action, snippet, joystick direction,
  encoder click, hold time and scroll size all appeared to take, then vanished on
  restart, and never took effect on the pad in between. The notification-state picker
- and the fun-mode gain slider had the same gap.
+ had the same gap.
 
  This is the same shape as every other bug in this project's history — correct code
  that nothing called — and no test of the settings *logic* can catch it, because the

@@ -34,7 +34,6 @@ func runPreferencesTests() {
         expect(defaults.notificationStates["idle_prompt"] == nil)
         expectEqual(defaults.encoder.cw, "scroll-up")
         expectEqual(defaults.ambient.mode, "events")
-        expectEqual(defaults.countdown.leadMs, 70)
         expectEqual(defaults.maxHoldSeconds, 60)
     }
 
@@ -48,8 +47,7 @@ func runPreferencesTests() {
          "actionKeys":{"ACT08":"snippet","ACT09":"newtab","ACT10":"voice-tap","ACT11":null},
          "snippets":{"ACT08":"/start-ticket"},
          "encoder":{"cc":"scroll-down","cw":"scroll-up","click":"ui"},
-         "ambient":{"mode":"events","completionLap":true,"questionLap":true},
-         "countdown":{"leadMs":70,"introFlashSec":13.2,"introFlashColor":16723349}}
+         "ambient":{"mode":"events","completionLap":true,"questionLap":true}}
         """
         let json = try Harness.require(
             (try? JSONSerialization.jsonObject(with: Data(real.utf8))) as? [String: Any]
@@ -62,7 +60,6 @@ func runPreferencesTests() {
         expectEqual(prefs.appearance(for: .working).effect, .shallowBreath)
         expectEqual(prefs.notificationStates["idle_prompt"], .idle)
         expectEqual(prefs.encoder.click, .settings)
-        expectEqual(prefs.countdown.introFlashColor.hex, "#FF2D95")
     }
 
     test("a state override merges field by field, not wholesale") {
@@ -208,16 +205,6 @@ func runPreferencesTests() {
             color: RGB(0x00C8D7), effect: .shallowBreath, brightness: 0.22, speed: 0.11
         )
 
-        prefs.countdown.leadMs = 95
-        prefs.countdown.introFlashSec = 9.5
-        prefs.countdown.introFlashColor = RGB(0xE81CA8)
-        prefs.countdown.introEnabled = false
-        prefs.countdown.introColorKeys = RGB(0x1B2A6B)
-        prefs.countdown.introBrightness = 0.44
-        prefs.countdown.introTrail = 0.33
-        prefs.countdown.gain = 1.55
-        prefs.countdown.mediaDir = "/tmp/openboard-media"
-
         prefs.entrypoints = ["cli", "vscode"]
         prefs.scrollLines = 7
         prefs.staleHours = 24
@@ -279,27 +266,6 @@ func runPreferencesTests() {
             ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) != nil,
             "the file on disk is not valid JSON"
         )
-    }
-
-    test("the daylight lift is fixed, but still readable from disk") {
-        // The slider is gone: the answer is "bright enough for the room you are in",
-        // which is one decision per room rather than per viewing. 2 is what this pad
-        // was tuned to, and it is what a document saying nothing gets.
-        expectEqual(Preferences.default.countdown.gain, 2)
-        expectEqual(Preferences.merging(["countdown": ["leadMs": 70]]).countdown.gain, 2)
-
-        // Still honoured for a genuinely darker or brighter room, and still bounded:
-        // a hand-edited 0 would blank the show and a 20 would flatten it.
-        expectEqual(Preferences.merging(["countdown": ["gain": 1.5]]).countdown.gain, 1.5)
-        expectEqual(Preferences.merging(["countdown": ["gain": 20.0]]).countdown.gain, 4)
-        expectEqual(Preferences.merging(["countdown": ["gain": 0.01]]).countdown.gain, 0.25)
-        // Nonsense leaves the default rather than blanking the pad.
-        expectEqual(Preferences.merging(["countdown": ["gain": 0.0]]).countdown.gain, 2)
-        expectEqual(Preferences.merging(["countdown": ["gain": -3.0]]).countdown.gain, 2)
-
-        var next = Preferences.default
-        next.countdown.gain = 1.75
-        expectEqual(Preferences.merging(next.json).countdown.gain, 1.75)
     }
 
     test("timings come from the document, not from constants") {

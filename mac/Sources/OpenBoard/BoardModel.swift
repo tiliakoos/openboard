@@ -65,8 +65,6 @@ final class BoardModel: ObservableObject {
     @Published var notifications: [String: SessionState] = [:]
     /// The show currently owning the ring, if any.
     @Published var runningShow: String?
-    /// Fun mode, which owns the whole pad rather than just the ring.
-    @Published var funModeRunning = false
 
     /**
      What the menu bar shows, in order.
@@ -104,7 +102,7 @@ final class BoardModel: ObservableObject {
     var isCalibrationConfirmed: Bool { !calibration.isAssumed }
 
     /// The whole configuration, so callers that need a value the model does not
-    /// surface (decay timings, ambient mode, countdown) can reach it in one place.
+    /// surface (decay timings, ambient mode) can reach it in one place.
     @Published private(set) var preferences: Preferences = .default
 
     init() {
@@ -191,7 +189,7 @@ final class BoardModel: ObservableObject {
     ///
     /// `settings` rebuilds the document from the mirrored properties, so a direct write
     /// to `preferences` would be overwritten by the next fold-back. Everything not
-    /// mirrored — encoder, ambient, countdown, timings — goes through here.
+    /// mirrored — encoder, ambient, timings — goes through here.
     func updatePreferences(_ change: (inout Preferences) -> Void) {
         var next = settings
         change(&next)

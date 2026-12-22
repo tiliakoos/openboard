@@ -155,7 +155,7 @@ func runJoystickTests() {
             expect(offered.contains(action), "\(action.rawValue) should be offered")
         }
         // Things that do not.
-        for action: KeyAction in [.countdown, .reset, .off, .settings, .popover, .sync] {
+        for action: KeyAction in [.reset, .off, .settings, .popover, .sync] {
             expect(!offered.contains(action), "\(action.rawValue) should not be on a stick")
         }
     }

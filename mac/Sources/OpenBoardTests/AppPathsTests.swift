@@ -38,39 +38,6 @@ func runAppPathsTests() {
         expectEqual(Calibration.defaultStateDirectory(env: env).path, "/tmp/ob-scratch")
     }
 
-    test("the media library sits inside state, and is created before it is needed") {
-        let home = tempHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let env = ["OPENBOARD_HOME": home.path]
-
-        expectEqual(AppPaths.media(env: env).path, home.appendingPathComponent("Media").path)
-        expect(!FileManager.default.fileExists(atPath: AppPaths.media(env: env).path))
-        expectEqual(AppPaths.mediaLibrary(env: env), [], "a missing folder is not an error")
-
-        AppPaths.ensureMedia(env: env)
-        expect(FileManager.default.fileExists(atPath: AppPaths.media(env: env).path))
-        AppPaths.ensureMedia(env: env)  // twice, because launch is not once per machine
-        expectEqual(AppPaths.mediaLibrary(env: env), [])
-    }
-
-    test("the library lists video folders, sorted, and nothing else") {
-        let home = tempHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let env = ["OPENBOARD_HOME": home.path]
-        let root = AppPaths.ensureMedia(env: env)
-
-        for name in ["sandstorm", "africa", ".DS_Store_dir"] {
-            try? FileManager.default.createDirectory(
-                at: root.appendingPathComponent(name), withIntermediateDirectories: true
-            )
-        }
-        // A loose file is not a video folder: it cannot hold both halves.
-        try? Data().write(to: root.appendingPathComponent("README.txt"))
-        try? Data().write(to: root.appendingPathComponent(".DS_Store"))
-
-        expectEqual(AppPaths.mediaLibrary(env: env), ["africa", "sandstorm"])
-    }
-
     test("the socket path fits in a sockaddr_un") {
         // 104 bytes, and a path over it does not error — it truncates, and the helper
         // connects somewhere else entirely.

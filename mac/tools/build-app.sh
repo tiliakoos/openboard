@@ -227,7 +227,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <!-- The sentence macOS puts in the Automation consent dialog. Without it the prompt
        is refused outright on recent systems, which looks identical to a denial. -->
   <key>NSAppleEventsUsageDescription</key>
-  <string>OpenBoard drives System Events to type snippets and send keystrokes, Terminal to jump to a chat, and QuickTime Player for fun mode.</string>
+  <string>OpenBoard drives System Events to type snippets and send keystrokes, and your terminal to jump to a chat.</string>
   <key>CFBundleIconFile</key>           <string>OpenBoard</string>
 
   <key>OBSourceStamp</key>              <string>$STAMP</string>

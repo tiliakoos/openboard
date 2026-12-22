@@ -193,9 +193,7 @@ test("the dial, stick and touch sensor never take a keycap") {
     expect(BoardLayout.cell(id: "AG00")?.acceptsKeycap == true)
 }
 
-test("reject carries both of its meanings") {
-    // It rejects a pending prompt *and* cancels fun mode. The label has to say so.
-    expect(KeyAction.reject.long.contains("fun mode"))
+test("the keystroke actions say which key they send") {
     expect(KeyAction.approve.hint == "⏎")
     expect(KeyAction.reject.hint == "⎋")
     expect(KeyAction.sync.hint == nil)
