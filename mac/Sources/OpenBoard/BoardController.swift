@@ -1746,7 +1746,7 @@ final class BoardController: ObservableObject {
         let hookPID = event.environment["CLAUDE_PID"].flatMap(Int.init)
             ?? known?.pid.flatMap { SessionRegistry.processIsAlive($0) ? $0 : nil }
             ?? event.hookPPID.flatMap(Self.claudePID(fromAncestryOf:))
-        // Likewise the tty — another `ps`, with no timeout — while the process is the same.
+        // Likewise the tty — another `ps` — while the process is the same.
         let hookTTY = hookPID == known?.pid && known?.tty != nil
             ? known?.tty
             : hookPID.flatMap(Self.tty(forPID:))
@@ -1812,10 +1812,7 @@ final class BoardController: ObservableObject {
             publish()
         }
 
-        // Not for a session waiting off the board: it is known, and the branches below
-        // update it in place. `rebalance` at the end decides whether it gets a key.
-        if event.name != "SessionStart", !registry.isKnown(sessionID) {
-            Log.write("hook \(event.name): adopting a session already in progress")
+        func claim(as state: SessionState) {
             // The tty is what makes a jump exact — Terminal's dictionary exposes it
             // per tab. Omitting it here meant an adopted session could be seen but not
             // raised: "jump to slot 1 -> noWindow".
@@ -1830,6 +1827,13 @@ final class BoardController: ObservableObject {
                 state: state
             )
             logClaim(claimed, event: event.name, sessionID: sessionID)
+        }
+
+        // Not for a session waiting off the board: it is known, and the branches below
+        // update it in place. `rebalance` at the end decides whether it gets a key.
+        if event.name != "SessionStart", !registry.isKnown(sessionID) {
+            Log.write("hook \(event.name): adopting a session already in progress")
+            claim(as: state)
             // Publish immediately.
             //
             // The branches below can return early — an attention-clear for a session
@@ -1876,18 +1880,8 @@ final class BoardController: ObservableObject {
         }
 
         if event.name == "SessionStart" {
-            let claimed = registry.claim(
-                sessionID: sessionID,
-                cwd: event.cwd,
-                pid: hookPID,
-                tty: hookTTY,
-                transcriptPath: event.transcriptPath
-                    ?? SessionTranscript.locate(sessionID: sessionID),
-                entrypoint: event.entrypoint,
-                // Compacting in the middle of a turn restarts the session, not the turn.
-                state: event.source == "compact" && previousState == .working ? .working : state
-            )
-            logClaim(claimed, event: event.name, sessionID: sessionID)
+            // Compacting in the middle of a turn restarts the session, not the turn.
+            claim(as: event.source == "compact" && previousState == .working ? .working : state)
             // The enrich above ran before this claim, so a new desktop session would
             // otherwise not be jumpable until its first prompt.
             registry.enrich(sessionID: sessionID, claudeDesktopSession: desktopSession)
