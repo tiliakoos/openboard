@@ -188,10 +188,7 @@ struct SettingsWindow: View {
         let found = Set(
             HarnessDetector.survey().filter(\.installed).compactMap { $0.agent.harnessID }
         )
-        let audit = HookInstall.audit(
-            settings: HookInstall.loadSettings(),
-            expectedCommand: HookInstall.hookCommandPath()
-        )
+        let audit = HookInstall.auditCurrent()
         installed = Set(
             Harness.all
                 .filter { found.contains($0.id) && ($0.setup == .automatic ? audit.isHealthy : true) }

@@ -88,6 +88,21 @@ func runHookInstallTests() {
         expectEqual(audit.statuses["Stop"], .ok)
     }
 
+    test("a filter an earlier build wrote is reported, a wider one is not") {
+        func status(_ matcher: String?) -> HookInstall.EventStatus? {
+            var hooks = healthyHooks(command)
+            hooks["Notification"] = [group("\(command) --event Notification", matcher: matcher)]
+            return HookInstall.audit(
+                settings: settings(with: hooks), expectedCommand: command, fileExists: { _ in true }
+            ).statuses["Notification"]
+        }
+        expectEqual(
+            status("permission_prompt|agent_needs_input|idle_prompt"),
+            .narrowMatcher(missing: ["elicitation_dialog"])
+        )
+        for wide in [nil, "", "*"] { expectEqual(status(wide), .ok) }
+    }
+
     test("a path containing spaces is not truncated") {
         // /Applications is fine, but a build in ~/My Projects is not, and the naive
         // split-on-space would blame the user's directory name for a broken install.
@@ -106,7 +121,7 @@ func runHookInstallTests() {
         // Without it every subtype fires a hook, including ones that map to no state,
         // so the board does work for events it will then discard.
         let matcher = HookInstall.events.first { $0.name == "Notification" }?.matcher
-        expectEqual(matcher, "permission_prompt|agent_needs_input|idle_prompt")
+        expectEqual(matcher, "permission_prompt|agent_needs_input|elicitation_dialog|idle_prompt")
 
         let written = HookInstall.wiring(into: [:], command: command)
         let hooks = try Harness.require(written["hooks"] as? [String: Any])

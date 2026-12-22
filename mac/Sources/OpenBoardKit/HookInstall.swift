@@ -40,8 +40,10 @@ public enum HookInstall {
     public static let events: [(name: String, matcher: String?)] = [
         ("SessionStart", nil),
         ("UserPromptSubmit", nil),
-        ("Notification", "permission_prompt|agent_needs_input|idle_prompt"),
+        ("Notification", "permission_prompt|agent_needs_input|elicitation_dialog|idle_prompt"),
         ("Stop", nil),
+        // Instead of `Stop`, when the turn died on an API error.
+        ("StopFailure", nil),
         ("SessionEnd", nil),
         ("PostToolUse", nil),
         ("PostToolUseFailure", nil),
@@ -57,8 +59,20 @@ public enum HookInstall {
         case stalePath(String)
         /// Wired to a different OpenBoard binary than this build uses.
         case otherPath(String)
+        /// Wired by an earlier build, with a filter that leaves some subtypes out.
+        case narrowMatcher(missing: [String])
 
         public var isHealthy: Bool { self == .ok }
+
+        public var label: String {
+            switch self {
+            case .ok: "ok"
+            case .missing: "not wired"
+            case .stalePath(let path): "points at a binary that is gone — \(path)"
+            case .otherPath(let path): "points at another install — \(path)"
+            case .narrowMatcher(let missing): "does not listen for \(missing.joined(separator: ", "))"
+            }
+        }
     }
 
     public struct Audit: Equatable, Sendable {
@@ -138,14 +152,15 @@ public enum HookInstall {
         var statuses: [String: EventStatus] = [:]
 
         for event in events {
-            let commands = commandStrings(in: hooks[event.name])
             // Any OpenBoard hook counts as "wired" — matching on the whole command
             // would report a false miss the moment a flag changes.
-            guard let found = commands.first(where: { $0.contains("openboard-hook") }) else {
+            guard let found = commands(in: hooks[event.name])
+                .first(where: { $0.command.contains("openboard-hook") })
+            else {
                 statuses[event.name] = .missing
                 continue
             }
-            let binary = executablePath(from: found)
+            let binary = executablePath(from: found.command)
             // Existence first, and the order is the whole point. Matching the expected
             // path used to short-circuit this, so a hook wired to a binary that is not
             // there reported `ok` as long as the running build agreed about where it
@@ -154,22 +169,36 @@ public enum HookInstall {
             // for somebody else's path, never our own.
             if !fileExists(binary) {
                 statuses[event.name] = .stalePath(binary)
-            } else if binary == expectedCommand {
-                statuses[event.name] = .ok
-            } else {
+            } else if binary != expectedCommand {
                 statuses[event.name] = .otherPath(binary)
+            } else {
+                let missing = subtypes(event.matcher).subtracting(subtypes(found.matcher))
+                statuses[event.name] = subtypes(found.matcher).isEmpty || missing.isEmpty
+                    ? .ok : .narrowMatcher(missing: missing.sorted())
             }
         }
         return Audit(statuses: statuses, settingsExists: true)
     }
 
-    /// Pull every `command` string out of one event's hook groups.
-    private static func commandStrings(in node: Any?) -> [String] {
+    /// This Mac's wiring, against the helper beside the running app.
+    public static func auditCurrent() -> Audit {
+        audit(settings: loadSettings(), expectedCommand: hookCommandPath())
+    }
+
+    /// Every command in one event's hook groups, with its group's matcher.
+    private static func commands(in node: Any?) -> [(command: String, matcher: String?)] {
         guard let groups = node as? [[String: Any]] else { return [] }
-        return groups.flatMap { group -> [String] in
-            let hooks = group["hooks"] as? [[String: Any]] ?? []
-            return hooks.compactMap { $0["command"] as? String }
+        return groups.flatMap { group in
+            (group["hooks"] as? [[String: Any]] ?? [])
+                .compactMap { $0["command"] as? String }
+                .map { ($0, group["matcher"] as? String) }
         }
+    }
+
+    /// What a matcher lets through. Empty when it lets everything through.
+    private static func subtypes(_ matcher: String?) -> Set<String> {
+        guard let matcher, matcher != "*" else { return [] }
+        return Set(matcher.split(separator: "|").map(String.init))
     }
 
     /// The binary out of `"/path/to/openboard-hook --event Stop"`. Split on the first

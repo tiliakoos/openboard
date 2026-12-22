@@ -105,10 +105,7 @@ final class SetupState: ObservableObject {
     func refresh() {
         isSkipped = FileManager.default.fileExists(atPath: Self.skipMarker.path)
         let permissions = PermissionProbe.inspect()
-        let hooks = HookInstall.audit(
-            settings: HookInstall.loadSettings(),
-            expectedCommand: HookInstall.hookCommandPath()
-        )
+        let hooks = HookInstall.auditCurrent()
         progress = SetupProgress(
             inputMonitoring: permissions.inputMonitoring,
             accessibility: permissions.accessibility,

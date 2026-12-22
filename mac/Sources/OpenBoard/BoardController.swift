@@ -499,10 +499,7 @@ final class BoardController: ObservableObject {
 
         // The wiring the whole system depends on, and the only one that fails without
         // any symptom at all: a hook pointing at a moved bundle still looks configured.
-        let audit = HookInstall.audit(
-            settings: HookInstall.loadSettings(),
-            expectedCommand: HookInstall.hookCommandPath()
-        )
+        let audit = HookInstall.auditCurrent()
         Log.write(
             audit.isHealthy
                 ? "hooks: all \(HookInstall.events.count) wired to this build"

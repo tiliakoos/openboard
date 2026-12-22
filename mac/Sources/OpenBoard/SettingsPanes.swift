@@ -446,10 +446,7 @@ struct DevicePane: View {
         // Read live rather than remembered: the registration is tied to the bundle
         // path and signature, so it can go stale exactly like a hook path can.
         loginStatus = LoginItem.status
-        hooks = HookInstall.audit(
-            settings: HookInstall.loadSettings(),
-            expectedCommand: HookInstall.hookCommandPath()
-        )
+        hooks = HookInstall.auditCurrent()
         keybinding = KeybindingInstall.audit(document: KeybindingInstall.load())
     }
 
@@ -565,7 +562,7 @@ struct DevicePane: View {
             ForEach(hooks.problems, id: \.self) { event in
                 HStack(spacing: 6) {
                     Text(event).font(.system(size: 11.5).monospaced())
-                    Text(describe(hooks.statuses[event]))
+                    Text((hooks.statuses[event] ?? .missing).label)
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
@@ -573,15 +570,6 @@ struct DevicePane: View {
         }
         .padding(12)
         .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 10))
-    }
-
-    private func describe(_ status: HookInstall.EventStatus?) -> String {
-        switch status {
-        case .missing, nil: "not wired"
-        case .stalePath(let path): "points at a binary that is gone — \(path)"
-        case .otherPath(let path): "points at another install — \(path)"
-        case .ok: "ok"
-        }
     }
 
     /// What each automation target is actually for: System Events types every snippet and

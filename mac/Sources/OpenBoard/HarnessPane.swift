@@ -637,19 +637,7 @@ struct HarnessPane: View {
     // MARK: - plumbing
 
     private func refresh() {
-        hooks = HookInstall.audit(
-            settings: HookInstall.loadSettings(),
-            expectedCommand: HookInstall.hookCommandPath()
-        )
-    }
-
-    private func describe(_ status: HookInstall.EventStatus?) -> String {
-        switch status {
-        case .missing, nil: "not wired"
-        case .stalePath(let path): "points at a binary that is gone — \(path)"
-        case .otherPath(let path): "points at another install — \(path)"
-        case .ok: "ok"
-        }
+        hooks = HookInstall.auditCurrent()
     }
 
     /**
