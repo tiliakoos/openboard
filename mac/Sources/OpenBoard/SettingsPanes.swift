@@ -152,7 +152,7 @@ struct DevicePane: View {
                  install has always been diagnosed from.
 
                  Repair did not go away either. `hooksProblem` below still offers it,
-                 and has to: a new install has all eight hooks missing, which is the
+                 and has to: a new install has every hook missing, which is the
                  one state where the app runs, the pad connects, and nothing ever
                  lights. What is gone is the permanent readout on a healthy machine.
                 */
@@ -162,6 +162,10 @@ struct DevicePane: View {
                 // absent entirely on a healthy machine — an error, not a readout.
                 if !hooks.isHealthy {
                     hooksProblem
+                }
+                // Outside it: a repair that worked takes the problem off the screen.
+                if let hookNote {
+                    Text(hookNote).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
 
                 PaneHeader("The voice key", "How a voice tap reaches Claude Code.")
@@ -566,9 +570,6 @@ struct DevicePane: View {
                 }
             }
 
-            if let hookNote {
-                Text(hookNote).font(.system(size: 11)).foregroundStyle(.secondary)
-            }
         }
         .padding(12)
         .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 10))
