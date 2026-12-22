@@ -264,27 +264,8 @@ public enum HookInstall {
         guard fileExists(command) else { throw InstallError.missingBinary(command) }
 
         let target = url ?? settingsURL()
-        var existing: [String: Any] = [:]
-
-        if FileManager.default.fileExists(atPath: target.path) {
-            guard let data = try? Data(contentsOf: target) else { throw InstallError.unreadable }
-            if !data.isEmpty {
-                guard let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-                else { throw InstallError.unreadable }
-                existing = parsed
-            }
-            let stamp = ISO8601DateFormatter().string(from: Date())
-                .replacingOccurrences(of: ":", with: "-")
-            let backup = target.deletingLastPathComponent()
-                .appendingPathComponent("settings.backup-\(stamp).json")
-            try data.write(to: backup)
-        }
-
-        let updated = wiring(into: existing, command: command)
-        let data = try JSONSerialization.data(
-            withJSONObject: updated, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        )
-        try data.write(to: target, options: [.atomic])
+        guard let existing = OthersJSON.read(target) else { throw InstallError.unreadable }
+        try OthersJSON.replace(target, with: wiring(into: existing, command: command))
         return target
     }
 
@@ -292,5 +273,39 @@ public enum HookInstall {
         let target = url ?? settingsURL()
         guard let data = try? Data(contentsOf: target) else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+}
+
+/**
+ A JSON settings file that belongs to someone else — `settings.json`, `keybindings.json`.
+
+ Nothing is written over a file that could not be read or could not be backed up: it holds
+ the person's own configuration, and a bug here costs them all of it.
+ */
+enum OthersJSON {
+    /// Empty when there is no file yet. Nil when there is one that is not a JSON object.
+    static func read(_ url: URL) -> [String: Any]? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        if data.isEmpty { return [:] }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    /// Back the current file up beside itself, then replace it.
+    static func replace(_ url: URL, with document: [String: Any]) throws {
+        let files = FileManager.default
+        try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if files.fileExists(atPath: url.path) {
+            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+            let name = url.deletingPathExtension().lastPathComponent
+            try files.copyItem(
+                at: url.resolvingSymlinksInPath(),
+                to: url.deletingLastPathComponent().appendingPathComponent("\(name).backup-\(stamp).json")
+            )
+        }
+        let data = try JSONSerialization.data(
+            withJSONObject: document, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        )
+        try data.write(to: url, options: [.atomic])
     }
 }

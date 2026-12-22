@@ -126,32 +126,11 @@ public enum KeybindingInstall {
     @discardableResult
     public static func install(url: URL? = nil) throws -> URL {
         let target = url ?? self.url()
-        var existing: [String: Any] = [:]
-
-        if let data = try? Data(contentsOf: target), !data.isEmpty {
-            guard let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            else { throw InstallError.unreadable }
-            existing = parsed
-
-            if case .conflict(let other) = audit(document: parsed).status {
-                throw InstallError.conflict(other)
-            }
-
-            let stamp = ISO8601DateFormatter().string(from: Date())
-                .replacingOccurrences(of: ":", with: "-")
-            let backup = target.deletingLastPathComponent()
-                .appendingPathComponent("keybindings.backup-\(stamp).json")
-            try? data.write(to: backup)
+        guard let existing = OthersJSON.read(target) else { throw InstallError.unreadable }
+        if case .conflict(let other) = audit(document: existing).status {
+            throw InstallError.conflict(other)
         }
-
-        let updated = wiring(into: existing)
-        let data = try JSONSerialization.data(
-            withJSONObject: updated, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        )
-        try FileManager.default.createDirectory(
-            at: target.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        try data.write(to: target, options: [.atomic])
+        try OthersJSON.replace(target, with: wiring(into: existing))
         return target
     }
 }
