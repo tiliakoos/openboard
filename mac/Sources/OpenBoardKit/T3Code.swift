@@ -191,12 +191,17 @@ public enum T3Code {
         return true
     }
 
-    static func date(from string: String) -> Date? {
+    /// Kept, because making a formatter costs far more than using one, and every read of
+    /// T3 parses several dates per thread. Never changed after this, so safe to share.
+    private nonisolated(unsafe) static let fractionalDates = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: string) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: string)
+        return formatter
+    }()
+    private nonisolated(unsafe) static let wholeDates = ISO8601DateFormatter()
+
+    static func date(from string: String) -> Date? {
+        fractionalDates.date(from: string) ?? wholeDates.date(from: string)
     }
 
     // MARK: - what the board is told
