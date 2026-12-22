@@ -70,6 +70,10 @@ dialog*. CI uses no secrets.
 
 ## Things worth knowing before changing them
 
+- **The app must be stamped with the SDK it was built with.** macOS picks window behaviour
+  from that stamp. Xcode 27.3's SwiftPM leaves it out, so `build-app.sh` sets it and checks
+  it. Without it the menu bar window grows but never shrinks. A plain `swift build` is still
+  unstamped, so judge the UI only from an app that `build-app.sh` made.
 - **Never write the same ring configuration twice.** Re-sending it restarts the firmware
   animation, which turns a slow snake into a flicker.
 - **The device acknowledges malformed requests with `ok:1` and then ignores them.**

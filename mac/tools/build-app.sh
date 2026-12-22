@@ -137,6 +137,14 @@ fi
 # twice, which is a release-time concern and nobody's inner loop.
 TRIPLES="arm64-apple-macosx x86_64-apple-macosx"
 
+# Say which SDK this was built with. macOS picks an app's window behaviour from that stamp,
+# and since Xcode 27.3 SwiftPM's default build system leaves it out, so the linker writes
+# the deployment target (14.0) instead. The one symptom: the menu bar window grew but never
+# shrank, leaving bands of bare glass above and below the menu.
+MIN_OS=14.0
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+SDK_STAMP="-Xlinker -platform_version -Xlinker macos -Xlinker $MIN_OS -Xlinker $SDK_VERSION"
+
 printf 'building (%s%s) %s (%s)…\n' "$CONFIG" "${UNIVERSAL:+, universal}" "$VERSION" "$BUILD"
 
 # The hook helper ships inside the bundle so the path Claude Code invokes is stable —
@@ -144,10 +152,10 @@ printf 'building (%s%s) %s (%s)…\n' "$CONFIG" "${UNIVERSAL:+, universal}" "$VE
 for product in OpenBoard openboard-hook; do
   if [ -n "$UNIVERSAL" ]; then
     for triple in $TRIPLES; do
-      ( cd "$ROOT" && swift build -c "$CONFIG" --triple "$triple" --product "$product" )
+      ( cd "$ROOT" && swift build -c "$CONFIG" $SDK_STAMP --triple "$triple" --product "$product" )
     done
   else
-    ( cd "$ROOT" && swift build -c "$CONFIG" --product "$product" )
+    ( cd "$ROOT" && swift build -c "$CONFIG" $SDK_STAMP --product "$product" )
   fi
 done
 
@@ -171,6 +179,13 @@ place() {
 
 place OpenBoard "$APP/Contents/MacOS/OpenBoard"
 place openboard-hook "$APP/Contents/MacOS/openboard-hook"
+
+# Silent when wrong, so checked: every slice has to carry the SDK it was built with.
+if otool -l -arch all "$APP/Contents/MacOS/OpenBoard" | awk '$1 == "sdk" { print $2 }' \
+  | grep -qvxF "$SDK_VERSION"; then
+  printf 'OpenBoard is not stamped with the %s SDK — see SDK_STAMP\n' "$SDK_VERSION" >&2
+  exit 1
+fi
 
 # The icon is the PARTY keycap's confetti glyph — the same artwork as the physical
 # key, so what is in the Dock and what is under your hand are recognisably one
@@ -198,7 +213,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key>        <string>APPL</string>
   <key>CFBundleShortVersionString</key> <string>$VERSION</string>
   <key>CFBundleVersion</key>            <string>$BUILD</string>
-  <key>LSMinimumSystemVersion</key>     <string>14.0</string>
+  <key>LSMinimumSystemVersion</key>     <string>$MIN_OS</string>
   <key>LSApplicationCategoryType</key>  <string>public.app-category.developer-tools</string>
   <key>NSHumanReadableCopyright</key>   <string>Copyright © 2026 Cam Wilson. MIT licensed.</string>
 
