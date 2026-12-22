@@ -26,6 +26,16 @@ func runSessionTitleTests() {
         expectEqual(SessionTitle.firstUserMessage(inJSONL: jsonl), "Fix the flaky login test")
     }
 
+    test("a chat opened with a slash command is named after the next message") {
+        let jsonl = [
+            line(["type": "user", "message": [
+                "content": "<command-name>/model</command-name>\n<command-args></command-args>",
+            ]]),
+            line(["type": "user", "message": ["content": "Fix the flaky login test"]]),
+        ].joined(separator: "\n")
+        expectEqual(SessionTitle.firstUserMessage(inJSONL: jsonl), "Fix the flaky login test")
+    }
+
     test("the block content form is read too") {
         // Both shapes appear in real transcripts depending on how the message was sent.
         let jsonl = line([

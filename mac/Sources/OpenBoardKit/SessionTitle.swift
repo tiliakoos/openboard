@@ -143,13 +143,13 @@ public enum SessionTitle {
             else { continue }
 
             // Content is either a bare string or the block form, depending on how the
-            // message was submitted. Both appear in real transcripts.
+            // message was submitted. Both appear in real transcripts. One that is nothing
+            // but wrappers — a slash command — names nothing, so the next one is read.
             if let text = message["content"] as? String {
-                return clean(text)
-            }
-            if let blocks = message["content"] as? [[String: Any]] {
+                if let title = clean(text) { return title }
+            } else if let blocks = message["content"] as? [[String: Any]] {
                 for block in blocks where block["type"] as? String == "text" {
-                    if let text = block["text"] as? String { return clean(text) }
+                    if let text = block["text"] as? String, let title = clean(text) { return title }
                 }
             }
         }
