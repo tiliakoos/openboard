@@ -34,6 +34,7 @@ runRowDetailTests()
 runT3CodeTests()
 runCursorTests()
 runWaitingTests()
+runReorderTests()
 runOffBoardSourceTests()
 
 // Hooks: the only way a session reaches the board.

@@ -108,6 +108,15 @@ public enum T3Code {
         /// When the latest run finished: what "done for less than half an hour" counts
         /// from. `updatedAt` moves for reasons that are not the thread finishing.
         public let latestRunCompletedAt: String?
+        /// Where T3's sidebar lists it — see `T3Sidebar`.
+        public let createdAt: String?
+        public let unsettledAt: String?
+        public let pinnedAt: String?
+        public let pinOrderKey: String?
+        public let activeOrderKey: String?
+        public let activeOrderAt: String?
+        public struct Group: Decodable, Sendable { public let id: String }
+        public let group: Group?
     }
 
     // MARK: - what a thread is doing
@@ -182,7 +191,7 @@ public enum T3Code {
         return true
     }
 
-    private static func date(from string: String) -> Date? {
+    static func date(from string: String) -> Date? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = formatter.date(from: string) { return date }
@@ -237,6 +246,8 @@ public enum T3Code {
         public var promptSubmitted = false
         /// Every thread that may hold a key, tracked or not, for the off-board list.
         public var listed: [Listing] = []
+        /// What T3's sidebar order is worked out from.
+        public var sidebar = SidebarSnapshot()
     }
 
     /// An eligible thread as the off-board list shows it — including the finished ones
@@ -317,6 +328,7 @@ public enum T3Code {
                 uniquingKeysWith: { first, _ in first }
             )
             var update = Update()
+            update.sidebar = SidebarSnapshot(snapshot, now: now)
             var eligible = Set<String>()
             current = [:]
 
