@@ -128,6 +128,9 @@ final class BoardController: ObservableObject {
     private var lastPaintLog: String?
     private var lastAmbientLog: String?
     private var lastPresenceReason: String?
+    /// When `system_profiler` was last asked why the pad is away. Each ask starts a handful
+    /// of processes, so not on every 2s look for the pad.
+    private var presenceAskedAt = Date.distantPast
     /// `paint` is async and reentrant; these serialise it. See the comment there.
     private var isPainting = false
     private var repaintWanted = false
@@ -2236,6 +2239,8 @@ final class BoardController: ObservableObject {
 
     private func publishDeviceStatus(present: Bool) async {
         if !present {
+            guard Date().timeIntervalSince(presenceAskedAt) >= 30 else { return }
+            presenceAskedAt = Date()
             let presence = await Task.detached(priority: .utility) {
                 DeviceDiagnostics.presence()
             }.value
@@ -2248,6 +2253,7 @@ final class BoardController: ObservableObject {
             }
             return
         }
+        presenceAskedAt = .distantPast
         if !deviceIsOpen {
             await reopen()
             // A handle dropped after a failed write comes back here. Paint now, or the
