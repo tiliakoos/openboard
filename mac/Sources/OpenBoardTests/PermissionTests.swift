@@ -137,7 +137,16 @@ func runPermissionStatusTests() {
             skip("System Events is not running")
             return
         }
-        let status = PermissionProbe.automation(bundleID: "com.apple.systemevents")
+        var status = PermissionProbe.automation(bundleID: "com.apple.systemevents")
+        if status == .unavailable {
+            // It quits when idle, so it may be on its way out. Look again.
+            Thread.sleep(forTimeInterval: 1)
+            guard isRunning("System Events.app") else {
+                skip("System Events was quitting")
+                return
+            }
+            status = PermissionProbe.automation(bundleID: "com.apple.systemevents")
+        }
         expect(
             status != .unavailable,
             "System Events is running but the probe still cannot see it"

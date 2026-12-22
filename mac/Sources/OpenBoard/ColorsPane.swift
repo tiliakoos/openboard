@@ -40,32 +40,16 @@ struct ColorsPane: View {
     /// Zero means never, which is what the registry's decay already understands — so
     /// the toggle writes the same field rather than adding a second source of truth.
     private var holdDoneBinding: Binding<Bool> {
-        Binding(
-            get: { holdsDone },
-            set: { hold in
-                board.updatePreferences { $0.doneDecaySeconds = hold ? 0 : 90 }
-                commands.bindingsChanged()
-            }
+        board.setting(
+            commands, get: { $0.doneDecaySeconds <= 0 }, set: { $0.doneDecaySeconds = $1 ? 0 : 90 }
         )
     }
 
     private var doneSecondsBinding: Binding<Double> {
-        Binding(
-            get: { Double(max(10, board.preferences.doneDecaySeconds)) },
-            set: { value in
-                board.updatePreferences { $0.doneDecaySeconds = Int(value.rounded()) }
-                commands.bindingsChanged()
-            }
-        )
-    }
-
-    private var holdAttentionBinding: Binding<Bool> {
-        Binding(
-            get: { board.preferences.holdAttention },
-            set: { hold in
-                board.updatePreferences { $0.holdAttention = hold }
-                commands.bindingsChanged()
-            }
+        board.setting(
+            commands,
+            get: { Double(max(10, $0.doneDecaySeconds)) },
+            set: { $0.doneDecaySeconds = Int($1.rounded()) }
         )
     }
 
@@ -95,12 +79,10 @@ struct ColorsPane: View {
     }
 
     private var ambientModeBinding: Binding<Ambient.Mode> {
-        Binding(
-            get: { currentAmbientMode },
-            set: { mode in
-                board.updatePreferences { $0.ambient.mode = mode.rawValue }
-                commands.bindingsChanged()
-            }
+        board.setting(
+            commands,
+            get: { Ambient.Mode(rawValue: $0.ambient.mode) ?? .events },
+            set: { $0.ambient.mode = $1.rawValue }
         )
     }
 
@@ -110,16 +92,6 @@ struct ColorsPane: View {
             set: { picked in
                 guard let rgb = RGB(picked) else { return }
                 board.updatePreferences { $0.ambient.fixed.color = rgb }
-                commands.bindingsChanged()
-            }
-        )
-    }
-
-    private var fixedBrightnessBinding: Binding<Double> {
-        Binding(
-            get: { board.preferences.ambient.fixed.brightness },
-            set: { value in
-                board.updatePreferences { $0.ambient.fixed.brightness = value }
                 commands.bindingsChanged()
             }
         )
@@ -136,18 +108,6 @@ struct ColorsPane: View {
         case .fixed: "Holds one color whatever the board is doing. Laps still fire."
         case .off: "Never lights, laps included."
         }
-    }
-
-    private func lapBinding(
-        _ path: WritableKeyPath<Preferences.Ambient, Bool>
-    ) -> Binding<Bool> {
-        Binding(
-            get: { board.preferences.ambient[keyPath: path] },
-            set: { value in
-                board.updatePreferences { $0.ambient[keyPath: path] = value }
-                commands.bindingsChanged()
-            }
-        )
     }
 
     // MARK: - body
@@ -241,7 +201,7 @@ struct ColorsPane: View {
                     // Kept: an orange that vanishes on its own otherwise looks like the
                     // board losing track rather than a deliberate bound.
                     : "Clears when answered, or after 15 minutes if it never is.",
-                isOn: holdAttentionBinding
+                isOn: board.setting(\.holdAttention, commands)
             )
 
             Divider().opacity(0.35)
@@ -294,7 +254,7 @@ struct ColorsPane: View {
                     Text(board.preferences.ambient.fixed.color.hex)
                         .font(.system(size: 11).monospaced())
                         .foregroundStyle(.secondary)
-                    Slider(value: fixedBrightnessBinding, in: 0...1).frame(width: 150)
+                    Slider(value: board.setting(\.ambient.fixed.brightness, commands), in: 0...1).frame(width: 150)
                     Text("\(Int(board.preferences.ambient.fixed.brightness * 100))%")
                         .font(.system(size: 11).monospaced())
                         .foregroundStyle(.secondary)
@@ -310,18 +270,18 @@ struct ColorsPane: View {
             // Above the laps, because it is not one: a lap fires and ends, this holds
             // for as long as the machine is listening.
             VStack(spacing: 0) {
-                lapToggle("Spin while dictating", isOn: lapBinding(\.voiceRainbow))
+                lapToggle("Spin while dictating", isOn: board.setting(\.ambient.voiceRainbow, commands))
             }
             .padding(.horizontal, 12)
             .background(.quaternary.opacity(0.3), in: .rect(cornerRadius: 10))
 
             GroupLabel("LAPS")
             VStack(spacing: 0) {
-                lapToggle("A chat finishes", isOn: lapBinding(\.completionLap))
+                lapToggle("A chat finishes", isOn: board.setting(\.ambient.completionLap, commands))
                 Divider().opacity(0.3)
-                lapToggle("One needs you", isOn: lapBinding(\.questionLap))
+                lapToggle("One needs you", isOn: board.setting(\.ambient.questionLap, commands))
                 Divider().opacity(0.3)
-                lapToggle("One fails", isOn: lapBinding(\.errorPulse))
+                lapToggle("One fails", isOn: board.setting(\.ambient.errorPulse, commands))
             }
             .padding(.horizontal, 12)
             .background(.quaternary.opacity(0.3), in: .rect(cornerRadius: 10))

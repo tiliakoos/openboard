@@ -428,3 +428,29 @@ enum DeviceStatus: Equatable {
         }
     }
 }
+
+extension BoardModel {
+    /**
+     A control over one setting. Writing it announces the change too, which is what saves
+     it and puts it to use — see `CapInspector.commands`.
+     */
+    func setting<Value>(
+        _ commands: BoardCommands,
+        get: @escaping (Preferences) -> Value,
+        set: @escaping (inout Preferences, Value) -> Void
+    ) -> Binding<Value> {
+        Binding(
+            get: { get(self.preferences) },
+            set: { value in
+                self.updatePreferences { set(&$0, value) }
+                commands.bindingsChanged()
+            }
+        )
+    }
+
+    func setting<Value>(
+        _ path: WritableKeyPath<Preferences, Value>, _ commands: BoardCommands
+    ) -> Binding<Value> {
+        setting(commands, get: { $0[keyPath: path] }, set: { $0[keyPath: path] = $1 })
+    }
+}

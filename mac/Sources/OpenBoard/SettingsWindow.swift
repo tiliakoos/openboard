@@ -311,7 +311,7 @@ struct BoardPane: View {
 
     /// For every session key at once, so it lives here rather than in one key's inspector.
     private var jumpRow: some View {
-        Toggle(isOn: jumpBinding) {
+        Toggle(isOn: board.setting(\.agentKeysJump, commands)) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Session keys jump to their session").font(.system(size: 12.5))
                 Text("Pressing a key with a session brings its window and tab forward. "
@@ -324,16 +324,6 @@ struct BoardPane: View {
         .toggleStyle(.switch)
         .padding(12)
         .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 10))
-    }
-
-    private var jumpBinding: Binding<Bool> {
-        Binding(
-            get: { board.preferences.agentKeysJump },
-            set: { jump in
-                board.updatePreferences { $0.agentKeysJump = jump }
-                commands.bindingsChanged()
-            }
-        )
     }
 
     /**
@@ -536,10 +526,8 @@ struct CapInspector: View {
                     .font(.system(size: 12.5)).foregroundStyle(.secondary)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("TURNING CLOCKWISE")
-                        .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                        .foregroundStyle(.tertiary)
-                    Picker("", selection: encoderDirectionBinding) {
+                    GroupLabel("TURNING CLOCKWISE")
+                    Picker("", selection: board.setting(\.encoder.clockwiseScrollsUp, commands)) {
                         Text("Scrolls up").tag(true)
                         Text("Scrolls down").tag(false)
                     }
@@ -556,23 +544,17 @@ struct CapInspector: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("LINES PER CLICK")
-                            .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                            .foregroundStyle(.tertiary)
+                        GroupLabel("LINES PER CLICK")
                         Spacer()
                         Text("\(board.preferences.scrollLines)")
                             .font(.system(size: 11).monospaced()).foregroundStyle(.secondary)
                     }
-                    Slider(
-                        value: scrollLinesBinding, in: 1...10, step: 1
-                    )
+                    Slider(value: scrollLinesBinding, in: 1...10, step: 1)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("PRESSING DOES")
-                        .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                        .foregroundStyle(.tertiary)
-                    Picker("", selection: encoderActionBinding(\.click)) {
+                    GroupLabel("PRESSING DOES")
+                    Picker("", selection: board.setting(\.encoder.click, commands)) {
                         Text("nothing").tag(KeyAction?.none)
                         ForEach(KeyAction.allCases.filter { $0 != .voiceTalk }, id: \.self) { action in
                             Text(action.long).tag(KeyAction?.some(action))
@@ -586,15 +568,13 @@ struct CapInspector: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("HOLDING DOES")
-                            .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                            .foregroundStyle(.tertiary)
+                        GroupLabel("HOLDING DOES")
                         Spacer()
                         Text("after \(board.preferences.encoder.longPressMs)ms")
                             .font(.system(size: 11).monospaced())
                             .foregroundStyle(.tertiary)
                     }
-                    Picker("", selection: encoderActionBinding(\.longPress)) {
+                    Picker("", selection: board.setting(\.encoder.longPress, commands)) {
                         Text("nothing").tag(KeyAction?.none)
                         ForEach(KeyAction.allCases, id: \.self) { action in
                             Text(action.long).tag(KeyAction?.some(action))
@@ -613,9 +593,7 @@ struct CapInspector: View {
             case .element(.joystick):
                 ForEach(Joystick.Direction.allCases, id: \.self) { direction in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(direction.rawValue.uppercased())
-                            .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                            .foregroundStyle(.tertiary)
+                        GroupLabel(direction.rawValue.uppercased())
                         Picker("", selection: stickBinding(direction)) {
                             Text("unassigned").tag(KeyAction?.none)
                             ForEach(KeyAction.forJoystick, id: \.self) { action in
@@ -640,9 +618,7 @@ struct CapInspector: View {
                 actionPicker(title: "PRESSING THIS KEY", key: cell.id)
                 if board.actions[cell.id]?.needsSnippetText == true {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("TEXT IT TYPES")
-                            .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                            .foregroundStyle(.tertiary)
+                        GroupLabel("TEXT IT TYPES")
                         TextField("", text: snippetBinding)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 12.5).monospaced())
@@ -655,7 +631,7 @@ struct CapInspector: View {
                 }
                 if board.actions[cell.id]?.isBuiltInVoice == true,
                    board.actions[cell.id] != .voiceTalk {
-                    voiceTrackingSection(binding: builtInVoiceTrackingBinding)
+                    voiceTrackingSection(binding: board.setting(\.voiceTracking, commands))
                 }
                 capPicker(allowNone: cell.isAgent)
                 if cell.span > 1 {
@@ -685,9 +661,7 @@ struct CapInspector: View {
     private func shortcutSection(key: String, allowHold: Bool) -> some View {
         let recorded = board.preferences.shortcuts[key]
         VStack(alignment: .leading, spacing: 6) {
-            Text("SHORTCUT IT SENDS")
-                .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                .foregroundStyle(.tertiary)
+            GroupLabel("SHORTCUT IT SENDS")
             ShortcutRecorder(shortcut: recorded) { chord in
                 var next = chord
                 next.mode = recorded?.mode ?? .tap
@@ -701,10 +675,8 @@ struct CapInspector: View {
         }
         if allowHold, recorded != nil {
             VStack(alignment: .leading, spacing: 6) {
-                Text("WHEN PRESSED")
-                    .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                    .foregroundStyle(.tertiary)
-                Picker("", selection: shortcutModeBinding(key)) {
+                GroupLabel("WHEN PRESSED")
+                Picker("", selection: shortcutBinding(key, \.mode, default: .tap)) {
                     Text("Taps it").tag(Shortcut.Mode.tap)
                     Text("Holds it while pressed").tag(Shortcut.Mode.hold)
                 }
@@ -715,7 +687,7 @@ struct CapInspector: View {
             }
         }
         if recorded != nil {
-            Toggle(isOn: shortcutVoiceBinding(key)) {
+            Toggle(isOn: shortcutBinding(key, \.voice, default: false)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Treat as dictation").font(.system(size: 12.5))
                     Text("Ring feedback while dictating. Silence it under Colors → Spin while dictating.")
@@ -725,16 +697,14 @@ struct CapInspector: View {
             .toggleStyle(.switch)
             .padding(.top, 4)
             if board.preferences.shortcuts[key]?.voice == true {
-                voiceTrackingSection(binding: shortcutVoiceTrackingBinding(key))
+                voiceTrackingSection(binding: shortcutBinding(key, \.voiceTracking, default: .mic))
             }
         }
     }
 
     private func voiceTrackingSection(binding: Binding<VoiceTracking>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("RING WHILE DICTATING")
-                .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                .foregroundStyle(.tertiary)
+            GroupLabel("RING WHILE DICTATING")
             Picker("", selection: binding) {
                 Text("Follow the mic").tag(VoiceTracking.mic)
                 Text("Follow Handy").tag(VoiceTracking.handy)
@@ -749,51 +719,20 @@ struct CapInspector: View {
         .padding(.top, 4)
     }
 
-    private var builtInVoiceTrackingBinding: Binding<VoiceTracking> {
-        Binding(
-            get: { board.preferences.voiceTracking },
-            set: { tracking in
-                board.updatePreferences { $0.voiceTracking = tracking }
-                commands.bindingsChanged()
-            }
-        )
-    }
-
-    private func shortcutVoiceTrackingBinding(_ key: String) -> Binding<VoiceTracking> {
-        Binding(
-            get: { board.preferences.shortcuts[key]?.voiceTracking ?? .mic },
-            set: { tracking in
-                board.updatePreferences { $0.shortcuts[key]?.voiceTracking = tracking }
-                commands.bindingsChanged()
-            }
-        )
-    }
-
-    private func shortcutVoiceBinding(_ key: String) -> Binding<Bool> {
-        Binding(
-            get: { board.preferences.shortcuts[key]?.voice ?? false },
-            set: { voice in
-                board.updatePreferences { $0.shortcuts[key]?.voice = voice }
-                commands.bindingsChanged()
-            }
-        )
-    }
-
-    private func shortcutModeBinding(_ key: String) -> Binding<Shortcut.Mode> {
-        Binding(
-            get: { board.preferences.shortcuts[key]?.mode ?? .tap },
-            set: { mode in
-                board.updatePreferences { $0.shortcuts[key]?.mode = mode }
-                commands.bindingsChanged()
-            }
+    /// One field of the shortcut on a key.
+    private func shortcutBinding<Value>(
+        _ key: String, _ path: WritableKeyPath<Shortcut, Value>, default unset: Value
+    ) -> Binding<Value> {
+        board.setting(
+            commands,
+            get: { $0.shortcuts[key]?[keyPath: path] ?? unset },
+            set: { $0.shortcuts[key]?[keyPath: path] = $1 }
         )
     }
 
     private func actionPicker(title: String, key: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                .foregroundStyle(.tertiary)
+            GroupLabel(title)
             Picker("", selection: actionBinding(key)) {
                 Text(cell.isAgent ? "session key — jumps to its session" : "unassigned")
                     .tag(KeyAction?.none)
@@ -808,9 +747,7 @@ struct CapInspector: View {
     /// The real Codex Micro caps, so the window matches the hardware.
     private func capPicker(allowNone: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("KEYCAP")
-                .font(.system(size: 10, weight: .semibold)).kerning(0.8)
-                .foregroundStyle(.tertiary)
+            GroupLabel("KEYCAP")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 42), spacing: 6)], spacing: 6) {
                 if allowNone {
                     // Session keys default to none: the LED is the signal there, and a
@@ -890,62 +827,28 @@ struct CapInspector: View {
         )
     }
 
-    private var encoderDirectionBinding: Binding<Bool> {
-        Binding(
-            get: { board.preferences.encoder.clockwiseScrollsUp },
-            set: { up in
-                board.updatePreferences { $0.encoder.clockwiseScrollsUp = up }
-                commands.bindingsChanged()
-            }
-        )
-    }
-
     private func stickBinding(_ direction: Joystick.Direction) -> Binding<KeyAction?> {
-        Binding(
-            get: { board.preferences.joystick.action(for: direction) },
-            set: { action in
-                board.updatePreferences { prefs in
-                    switch direction {
-                    case .up: prefs.joystick.up = action
-                    case .down: prefs.joystick.down = action
-                    case .left: prefs.joystick.left = action
-                    case .right: prefs.joystick.right = action
-                    }
-                }
-                commands.bindingsChanged()
+        board.setting(commands, get: { $0.joystick.action(for: direction) }) { prefs, action in
+            switch direction {
+            case .up: prefs.joystick.up = action
+            case .down: prefs.joystick.down = action
+            case .left: prefs.joystick.left = action
+            case .right: prefs.joystick.right = action
             }
-        )
-    }
-
-    private func encoderActionBinding(
-        _ path: WritableKeyPath<Preferences.Encoder, KeyAction?>
-    ) -> Binding<KeyAction?> {
-        Binding(
-            get: { board.preferences.encoder[keyPath: path] },
-            set: { action in
-                board.updatePreferences { $0.encoder[keyPath: path] = action }
-                commands.bindingsChanged()
-            }
-        )
+        }
     }
 
     private var holdMsBinding: Binding<Double> {
-        Binding(
-            get: { Double(board.preferences.encoder.longPressMs) },
-            set: { ms in
-                board.updatePreferences { $0.encoder.longPressMs = Int(ms.rounded()) }
-                commands.bindingsChanged()
-            }
+        board.setting(
+            commands,
+            get: { Double($0.encoder.longPressMs) },
+            set: { $0.encoder.longPressMs = Int($1.rounded()) }
         )
     }
 
     private var scrollLinesBinding: Binding<Double> {
-        Binding(
-            get: { Double(board.preferences.scrollLines) },
-            set: { lines in
-                board.updatePreferences { $0.scrollLines = Int(lines.rounded()) }
-                commands.bindingsChanged()
-            }
+        board.setting(
+            commands, get: { Double($0.scrollLines) }, set: { $0.scrollLines = Int($1.rounded()) }
         )
     }
 }
