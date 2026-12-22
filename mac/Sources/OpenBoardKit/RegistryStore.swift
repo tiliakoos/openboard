@@ -99,8 +99,11 @@ public struct RegistryStore: Sendable {
             // read of its header frees the key if it was archived or deleted meanwhile.
             guard isAlive(stored.pid) || stored.sessionID.hasPrefix(Cursor.sessionPrefix) else { return nil }
             // Pids are reused. A live pid on a week-old entry is coincidence, not the
-            // same session, and restoring it would put a stranger on your board.
-            guard now.timeIntervalSince(stored.updatedAt) < staleInterval else { return nil }
+            // same session, and restoring it would put a stranger on your board. One put
+            // there by hand or waiting for you gets the week: see `isReclaimable`.
+            let limit = stored.pinned == true || state.isAttention
+                ? max(staleInterval, 7 * 24 * 3600) : staleInterval
+            guard now.timeIntervalSince(stored.updatedAt) < limit else { return nil }
 
             var entry = SessionRegistry.Entry(
                 slot: stored.slot,

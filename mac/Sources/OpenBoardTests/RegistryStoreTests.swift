@@ -83,6 +83,17 @@ func runRegistryStoreTests() {
         expectEqual(fresh.entries.count, 1)
     }
 
+    test("a session left waiting overnight is still waiting after a relaunch") {
+        let url = tempURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        for (hours, kept) in [(13, 1), (8 * 24, 0)] {
+            let then = Date().addingTimeInterval(-Double(hours) * 3600)
+            RegistryStore.save(board(now: then, states: [(1, .awaiting)]), url: url)
+            let loaded = RegistryStore.load(url: url, now: Date(), isAlive: { _ in true })
+            expectEqual(loaded.entries.count, kept, "\(hours)h")
+        }
+    }
+
     test("a turn in progress does not survive the restart") {
         // Nothing was happening while the app was closed, so `working` would claim a
         // turn that cannot be running. `viewing` is decided live from focus.
