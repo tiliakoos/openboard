@@ -93,6 +93,16 @@ final class BoardController: ObservableObject {
      not a board.
      */
     private var t3Listed: [T3Code.Listing] = []
+    /// T3's sidebar as of the last snapshot, and as listed: in order, with moves made here
+    /// that T3 has not reported back yet.
+    private var t3Snapshot = T3Code.SidebarSnapshot()
+    private var t3Sidebar: [T3Code.SidebarRow] = []
+    /// Moves made in the menu bar, until a snapshot carries them. Without this a drag
+    /// would spring back until the next poll. Past `until` T3's own order stands, so one it
+    /// never applied cannot hide it.
+    private var t3Moves: [(move: T3Code.SidebarMove, until: Date)] = []
+    /// `t3Sidebar` by session id, as of the last publish, for the rows.
+    private var t3Places: [String: SidebarPlace] = [:]
     private var desktopRecent: [ClaudeDesktop.Chat] = []
     private var desktopRecentAt: Date = .distantPast
     private var cursorRecent: [Cursor.Recent] = []
@@ -1382,6 +1392,13 @@ final class BoardController: ObservableObject {
             t3Titles = update.titles
             t3Projects = update.projects
             t3Listed = update.listed
+            // Also before the events, so a new thread takes its place in the order at once.
+            t3Snapshot = update.sidebar
+            t3Moves.removeAll { t3Snapshot.reflects($0.move) || Date() >= $0.until }
+            if followSidebar() {
+                titlesChanged = true
+                Task { await paint() }
+            }
             promptSubmitted = update.promptSubmitted
             // Once per value: a status this was not written against means a nightly
             // changed the model, and the thread is showing white because of it.
@@ -1419,6 +1436,9 @@ final class BoardController: ObservableObject {
         // are not listed either.
         if !t3.isPrimed, !t3Listed.isEmpty {
             t3Listed = []
+            t3Snapshot = T3Code.SidebarSnapshot()
+            t3Moves = []
+            followSidebar()
             titlesChanged = true
         }
 
@@ -2717,6 +2737,17 @@ final class BoardController: ObservableObject {
         Task { await paint() }
     }
 
+    /// Put every session where T3's sidebar has it. Returns whether anything moved, on the
+    /// board or in the list.
+    @discardableResult
+    private func followSidebar() -> Bool {
+        let before = t3Sidebar.map(\.threadID)
+        let now = Date()
+        t3Sidebar = t3Moves.reduce(t3Snapshot) { $0.applying($1.move, at: now) }.rows()
+        let boardMoved = registry.arrange(by: t3Sidebar.map(\.sessionID))
+        return boardMoved || before != t3Sidebar.map(\.threadID)
+    }
+
     /**
      Take a session off its key, by hand.
 
@@ -2816,6 +2847,9 @@ final class BoardController: ObservableObject {
         // the board until its phase next changes — the stuck key the off-board list ended.
         t3 = T3Code.State()
         t3Listed = []
+        t3Snapshot = T3Code.SidebarSnapshot()
+        t3Moves = []
+        followSidebar()
         cursor = Cursor.State()
         publish()
         Task { await paint() }
@@ -2824,6 +2858,12 @@ final class BoardController: ObservableObject {
     // MARK: - publishing
 
     private func publish() {
+        t3Places = Dictionary(
+            t3Sidebar.enumerated().map {
+                ($0.element.sessionID, SidebarPlace(index: $0.offset, row: $0.element))
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
         let slots = registry.occupancy().map { slot, entry -> SlotView in
             guard let entry else { return SlotView(slot: slot) }
             return view(of: entry, slot: slot)
@@ -2902,7 +2942,8 @@ final class BoardController: ObservableObject {
             isNamed: title != nil,
             cwd: cwd,
             emitting: Viewing.appearance(state, isFocused: false, from: model.appearances),
-            isListed: true
+            isListed: true,
+            sidebar: t3Places[sessionID]
         )
     }
 
@@ -2942,7 +2983,8 @@ final class BoardController: ObservableObject {
             emitting: Viewing.appearance(shown, isFocused: viewing, from: model.appearances),
             isFocused: viewing,
             isPinned: entry.pinned,
-            isHeld: entry.held
+            isHeld: entry.held,
+            sidebar: t3Places[entry.sessionID]
         )
     }
 

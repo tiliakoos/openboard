@@ -195,7 +195,14 @@ final class BoardModel: ObservableObject {
     func apply(padStatus: PadStatus?) { self.padStatus = padStatus }
 }
 
-/// One of the six keys, as the UI needs it.
+/// Where T3 Code's sidebar lists a thread.
+struct SidebarPlace: Equatable {
+    /// From the top, across every section.
+    let index: Int
+    let row: T3Code.SidebarRow
+}
+
+/// One of the six keys, as the UI needs it — or, with `slot` 0, a session without one.
 struct SlotView: Identifiable, Equatable {
     let slot: Int
     var state: SessionState?
@@ -267,6 +274,25 @@ struct SlotView: Identifiable, Equatable {
     /// Off the board: only seen listed (a T3 thread, a desktop or Cursor chat), never
     /// reported, so it is never put on a key by itself.
     var isListed: Bool = false
+    /// Nil for a session that is not a T3 thread.
+    var sidebar: SidebarPlace?
+
+    /// Off the board, but shown with the rest while the pad is away.
+    var isShownWithoutPad: Bool {
+        state.map { SessionRegistry.isShownWithoutPad($0, held: isHeld, pinned: isPinned) } ?? false
+    }
+
+    /// Where a drag can take this row. A session T3 does not list only has an order while
+    /// it is on a key.
+    var dragRow: RowDrag.Row {
+        if let row = sidebar?.row {
+            // A group is listed whole, and only its own threads move within it.
+            return .init(lane: "\(row.section)", block: row.groupID, isMovable: row.isMovable)
+        }
+        return .init(lane: isOccupied && slot > 0 ? "other" : nil)
+    }
+
+    var isDraggable: Bool { dragRow.lane != nil && dragRow.isMovable }
 
     var swatch: Color {
         guard let appearance, appearance.effect != .off else { return Color.secondary.opacity(0.28) }
