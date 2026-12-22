@@ -1826,13 +1826,9 @@ final class BoardController: ObservableObject {
             transcriptPath: event.transcriptPath ?? SessionTranscript.locate(sessionID: sessionID),
             entrypoint: event.entrypoint
         ) {
+            // Known now, so the branches below apply the event like any other.
             Log.write("hook \(event.name): matched a running session already on the board")
-            registry.setState(sessionID: sessionID, to: state, pendingTool: event.toolName)
-            rebalanceBoard()
             publish()
-            fireLap(from: previousState, sessionID: sessionID)
-            Task { await paint() }
-            return
         }
 
         // Not for a session waiting off the board: it is known, and the branches below
@@ -1861,6 +1857,7 @@ final class BoardController: ObservableObject {
             // correctly from the registry while the menu bar showed nothing and
             // pressing the key reported "slot 1 has no session".
             publish()
+            Task { await paint() }
         }
 
         /*
