@@ -744,6 +744,7 @@ struct OriginBadge: View {
 
 struct StateBadge: View {
     let state: SessionState
+    @EnvironmentObject private var board: BoardModel
 
     var body: some View {
         Text(state.label)
@@ -760,7 +761,7 @@ struct StateBadge: View {
     private var tint: Color {
         switch state {
         case .idle, .ended: .secondary
-        default: Color(state.defaultAppearance.color)
+        default: Color((board.appearances[state] ?? state.defaultAppearance).color)
         }
     }
 }
