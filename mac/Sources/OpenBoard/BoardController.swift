@@ -1906,7 +1906,8 @@ final class BoardController: ObservableObject {
                 transcriptPath: event.transcriptPath
                     ?? SessionTranscript.locate(sessionID: sessionID),
                 entrypoint: event.entrypoint,
-                state: state
+                // Compacting in the middle of a turn restarts the session, not the turn.
+                state: event.source == "compact" && previousState == .working ? .working : state
             )
             logClaim(claimed, event: event.name, sessionID: sessionID)
             // The enrich above ran before this claim, so a new desktop session would
