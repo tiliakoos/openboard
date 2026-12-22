@@ -105,6 +105,7 @@ Claude Code hook (settings.json)
 
 T3 Code's server (GET /api/orchestration/shell, polled ~1.5s, bearer token)
   └─ T3Client → T3Code.State   diffs threads, synthesizes t3_* events into BoardController.handle
+       └─ SidebarSnapshot      the order T3's sidebar lists them in → SessionRegistry.arrange
 ```
 
 Two invariants along that path:
@@ -133,16 +134,21 @@ is what makes the suite possible at all.
 
 ### Load-bearing decisions
 
-- **Keys preserve session order, not recency rank.** Closing a CLI session or settling a
-  T3 thread shifts later sessions up, skipping reserved action keys. Earlier sessions
-  stay put; ordinary activity and turn completion do not reorder keys.
+- **Keys and the menu bar follow T3's sidebar order**, never recency. `T3Sidebar.swift` is
+  a port of T3's own sorting (pinned, then groups, then the rest) and must match it byte
+  for byte: dragging a row in the menu writes an order key into T3, which sorts it against
+  its own. Order decides *which* key a session gets, never *whether* it gets one. Sessions
+  T3 does not list come after its threads in the order they had. Replies and finished
+  turns move nothing. T3's Working shelf and compact sidebar order differently and are
+  not followed.
 - **More sessions than keys wait, they are not dropped.** `SessionRegistry.waiting` holds
   every session that reported but has no key; the menu bar lists them ("Not on a key")
   with T3 threads and recent desktop/Cursor chats. A full board only lets a strictly
   more urgent session take a key: orange takes any non-orange key, working takes a
   finished one after 10 min (`finishedGrace`). A freed key is refilled from the waiting
   list (`rebalance`). Put on a key by hand = pinned, never taken automatically; taken
-  off by hand = held off until it next asks for attention.
+  off by hand = held off until it next asks for attention. This is OpenBoard's own pin: a
+  thread pinned in T3 gets no priority for a key.
 - **Eligibility is fail-closed.** `Eligibility.defaultEntrypoints` is an allowlist
   (`cli`, `claude-vscode`, `claude-desktop`). Subagents and embedded SDK clients get no key.
   An unrecognised surface gets nothing rather than stealing a slot. A `claude-desktop`
@@ -153,7 +159,9 @@ is what makes the suite possible at all.
   not be near-white (the pad's resting state is white).
 - **The menu bar works without the pad.** `StatusItemImage` draws the sessions whether
   or not the pad is reachable: colour is state, shape is the pad (square live, round away
-  or asleep), one mark means no sessions. Collapsed by hand (`IconCollapse`, saved in
+  or asleep), one mark means no sessions. Six marks at least, hollow where there is no
+  session; without the pad there is no upper limit (`BoardModel.shown`, `marks`), and
+  finished sessions without a key leave after 30 min. Collapsed by hand (`IconCollapse`, saved in
   config so a snooze survives relaunch) it is one hollow mark, orange while one waits. The popover is a board of keys with the pad and
   a plain session list without it. Away and asleep are normal and say nothing; only
   `DeviceStatus.isFault` gets a banner.
