@@ -1066,14 +1066,8 @@ final class BoardController: ObservableObject {
         }
 
         let mode = Ambient.Mode(rawValue: model.preferences.ambient.mode) ?? .events
-        // A session waiting off the board that is asking for you counts: the ring is the
-        // one place its orange can still show.
-        let states = registry.occupancy().map { $0.entry?.state }
-            + registry.waiting
-                .filter { $0.state.isAttention && !$0.held && !$0.dismissed }
-                .map { Optional($0.state) }
         guard let resolved = Ambient.resolve(
-            states: states, mode: mode, appearances: model.appearances,
+            states: signalledStates, mode: mode, appearances: model.appearances,
             // Without this, `fixed` resolves to nothing and the ring is silently dark —
             // a mode that is documented, selectable, and does nothing.
             fixed: model.preferences.ambient.fixed
@@ -2279,7 +2273,8 @@ final class BoardController: ObservableObject {
     }
 
     /// What the ring and auto-off read: every key, and any session waiting off the board
-    /// that is asking for you — unless you took it off or dismissed it.
+    /// that is asking for you — unless you took it off or dismissed it. The ring is the one
+    /// place that session's orange can still show.
     private var signalledStates: [SessionState] {
         registry.entries.map(\.state)
             + registry.waiting.filter { $0.state.isAttention && !$0.held && !$0.dismissed }.map(\.state)

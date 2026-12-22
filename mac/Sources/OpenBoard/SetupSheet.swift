@@ -115,7 +115,7 @@ struct SetupSheet: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(title(step)).font(.system(size: 13, weight: .medium))
+                    Text(step.title).font(.system(size: 13, weight: .medium))
                     if !step.isRequired {
                         Text("optional")
                             .font(.system(size: 10.5))
@@ -180,17 +180,6 @@ struct SetupSheet: View {
             .controlSize(.small)
             .labelsHidden()
             .disabled(!LoginItem.isInstalledProperly)
-        }
-    }
-
-    private func title(_ step: SetupProgress.Step) -> String {
-        switch step {
-        case .inputMonitoring: "Input Monitoring"
-        case .accessibility: "Accessibility"
-        case .automation: "Automation"
-        case .calibration: "Key order"
-        case .hooks: "Claude Code hooks"
-        case .openAtLogin: "Open at login"
         }
     }
 

@@ -49,6 +49,17 @@ public struct SetupProgress: Equatable, Sendable {
         case hooks
         case openAtLogin
 
+        public var title: String {
+            switch self {
+            case .inputMonitoring: "Input Monitoring"
+            case .accessibility: "Accessibility"
+            case .automation: "Automation"
+            case .calibration: "Key order"
+            case .hooks: "Claude Code hooks"
+            case .openAtLogin: "Open at login"
+            }
+        }
+
         /// Whether the board is unusable without it. The recommended ones still appear
         /// — turning them off is a choice, and a choice is not made by hiding it — but
         /// they do not count against "ready".
@@ -72,6 +83,13 @@ public struct SetupProgress: Equatable, Sendable {
     }
 
     public let done: Set<Step>
+
+    /// "Still needed: Accessibility, Key order." Nil once everything required is done.
+    public var stillNeeded: String? {
+        let missing = Step.allCases.filter { $0.isRequired && !isDone($0) }
+        guard !missing.isEmpty else { return nil }
+        return "Still needed: \(missing.map(\.title).joined(separator: ", "))."
+    }
 
     public init(done: Set<Step>) {
         self.done = done

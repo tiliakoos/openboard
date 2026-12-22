@@ -474,7 +474,7 @@ struct SessionRow: View {
                                 : "Drag to reorder. The thread moves in T3 Code too.")
                             .accessibilityHidden(true)
                     }
-                    control("xmark.circle.fill", action: {
+                    RowControl(symbol: "xmark.circle.fill", action: {
                         // The next session slides up into this row, under the pointer: hide
                         // the controls so a second click cannot take that one off too.
                         hovering = false
@@ -505,19 +505,6 @@ struct SessionRow: View {
             }
         }
         .onHover { hovering = $0 }
-    }
-
-    private func control(_ symbol: String, action: @escaping () -> Void, help: String) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 7)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .help(help)
     }
 
     private var rowContent: some View {
@@ -617,19 +604,10 @@ struct OffBoardRow: View {
             // and removing its button then would pull the menu out from under the click.
             HStack(spacing: 0) {
                 if replaceable.isEmpty {
-                    Button {
+                    RowControl(symbol: "plus.circle.fill", action: {
                         hovering = false
                         putBack()
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 7)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .help(padLive
+                    }, help: padLive
                         ? "Put this session on the free key."
                         : "Show this session in the menu bar.")
                 } else {
@@ -649,20 +627,11 @@ struct OffBoardRow: View {
                     .help("Put this session on a key. The one you pick comes off the board.")
                 }
 
-                Button {
+                RowControl(symbol: "xmark.circle.fill", action: {
                     // The next row slides up under the pointer, as on the key rows.
                     hovering = false
                     dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 7)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .help("Dismiss from this list until it starts a new turn or asks for you.")
+                }, help: "Dismiss from this list until it starts a new turn or asks for you.")
             }
             .padding(.trailing, 3)
             .opacity(hovering ? 1 : 0)
@@ -704,6 +673,26 @@ struct OffBoardRow: View {
         .padding(.horizontal, 8)
         .frame(height: Self.height)
         .contentShape(.rect)
+    }
+}
+
+/// A small button at the end of a row, shown on hover.
+private struct RowControl: View {
+    let symbol: String
+    let action: () -> Void
+    let help: String
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 7)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 }
 
@@ -959,7 +948,7 @@ struct SetupNeededView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text(remaining)
+            Text(progress.stillNeeded ?? "Almost there.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -983,23 +972,6 @@ struct SetupNeededView: View {
         .padding(.bottom, 18)
     }
 
-    private var remaining: String {
-        let missing = SetupProgress.Step.allCases
-            .filter { $0.isRequired && !progress.isDone($0) }
-        guard !missing.isEmpty else { return "Almost there." }
-        return "Still needed: " + missing.map(label).joined(separator: ", ") + "."
-    }
-
-    private func label(_ step: SetupProgress.Step) -> String {
-        switch step {
-        case .inputMonitoring: "Input Monitoring"
-        case .accessibility: "Accessibility"
-        case .automation: "Automation"
-        case .calibration: "key order"
-        case .hooks: "Claude Code hooks"
-        case .openAtLogin: "Open at login"
-        }
-    }
 }
 
 /**

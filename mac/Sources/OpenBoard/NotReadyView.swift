@@ -40,7 +40,7 @@ struct NotReadyView: View {
                 .font(.system(size: 15, weight: .semibold))
 
             Text("\(purpose) is saved, but nothing will show on the pad until OpenBoard "
-                 + "has what it needs. \(remaining)")
+                 + "has what it needs. \(progress.stillNeeded ?? "")")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -57,23 +57,6 @@ struct NotReadyView: View {
 
     /// Names what is missing rather than saying "some settings". The count is the
     /// difference between a task and an unknown amount of work.
-    private var remaining: String {
-        let missing = SetupProgress.Step.allCases
-            .filter { $0.isRequired && !progress.isDone($0) }
-        guard !missing.isEmpty else { return "" }
-        return "Still needed: \(missing.map(label).joined(separator: ", "))."
-    }
-
-    private func label(_ step: SetupProgress.Step) -> String {
-        switch step {
-        case .inputMonitoring: "Input Monitoring"
-        case .accessibility: "Accessibility"
-        case .automation: "Automation"
-        case .calibration: "Key order"
-        case .hooks: "Claude Code hooks"
-        case .openAtLogin: "Open at login"
-        }
-    }
 }
 
 /**

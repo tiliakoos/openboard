@@ -82,18 +82,7 @@ struct HarnessPane: View {
                         .foregroundStyle(.secondary)
                 }
 
-                if !harness.limitations.isEmpty {
-                    // Orange, and above the setup rather than under it. A color that
-                    // will never appear on your board is not a footnote.
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(harness.limitations, id: \.self) { limitation in
-                            Text(limitation)
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(Color(RGB(0xFF6A00)))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
+                limitations
 
                 // One section, because they were one thing described twice: a hook is
                 // the event, and "is it wired" and "what does it mean" are two columns
@@ -161,16 +150,7 @@ struct HarnessPane: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 10))
 
-            if !harness.limitations.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(harness.limitations, id: \.self) { limitation in
-                        Text(limitation)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color(RGB(0xFF6A00)))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
+            limitations
 
             PaneHeader("Set it up", "Then send it something — the rest fills in from there.")
             switch harness.setup {
@@ -219,6 +199,22 @@ struct HarnessPane: View {
         }
         .padding(12)
         .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 10))
+    }
+
+    /// Orange, and above the setup rather than under it. A color that will never appear on
+    /// your board is not a footnote.
+    @ViewBuilder
+    private var limitations: some View {
+        if !harness.limitations.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(harness.limitations, id: \.self) { limitation in
+                    Text(limitation)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Color(RGB(0xFF6A00)))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 
     // MARK: - hooks

@@ -105,15 +105,8 @@ final class SetupState: ObservableObject {
     func refresh() {
         isSkipped = FileManager.default.fileExists(atPath: Self.skipMarker.path)
         let permissions = PermissionProbe.inspect()
-        let hooks = HookInstall.auditCurrent()
-        progress = SetupProgress(
-            inputMonitoring: permissions.inputMonitoring,
-            accessibility: permissions.accessibility,
-            systemEvents: permissions.automation["System Events"] ?? .unknown,
-            calibrationConfirmed: board?.isCalibrationConfirmed ?? false,
-            hooksHealthy: hooks.isHealthy,
-            opensAtLogin: LoginItem.status.isOn
-        )
+        let hooksHealthy = HookInstall.auditCurrent().isHealthy
+        progress = read(permissions, hooksHealthy: hooksHealthy)
         noteCompletionIfNew()
 
         // System Events sleeps, and a sleeping helper reads as "cannot tell" rather
@@ -123,15 +116,7 @@ final class SetupState: ObservableObject {
             Task { [weak self] in
                 await AutomationRequest.wakeProbeableTargets()
                 guard let self else { return }
-                let woken = PermissionProbe.inspect()
-                self.progress = SetupProgress(
-                    inputMonitoring: woken.inputMonitoring,
-                    accessibility: woken.accessibility,
-                    systemEvents: woken.automation["System Events"] ?? .unknown,
-                    calibrationConfirmed: self.board?.isCalibrationConfirmed ?? false,
-                    hooksHealthy: hooks.isHealthy,
-                    opensAtLogin: LoginItem.status.isOn
-                )
+                self.progress = self.read(PermissionProbe.inspect(), hooksHealthy: hooksHealthy)
                 self.hasSettled = true
                 self.noteCompletionIfNew()
             }
@@ -142,6 +127,17 @@ final class SetupState: ObservableObject {
         // Note this only ever goes false → true. A later refresh already has a good
         // answer on screen, and un-settling would blink it away to show a spinner for
         // something the user can already see.
+    }
+
+    private func read(_ permissions: PermissionProbe.Report, hooksHealthy: Bool) -> SetupProgress {
+        SetupProgress(
+            inputMonitoring: permissions.inputMonitoring,
+            accessibility: permissions.accessibility,
+            systemEvents: permissions.automation["System Events"] ?? .unknown,
+            calibrationConfirmed: board?.isCalibrationConfirmed ?? false,
+            hooksHealthy: hooksHealthy,
+            opensAtLogin: LoginItem.status.isOn
+        )
     }
 
     /// Fires once, ever. Gated on the *required* steps rather than every row: Open at
