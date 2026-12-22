@@ -139,6 +139,8 @@ public enum SessionTitle {
             guard let data = line.data(using: .utf8),
                   let entry = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   entry["type"] as? String == "user",
+                  // Added by Claude Code, not typed: a skill's own text, say.
+                  entry["isMeta"] as? Bool != true,
                   let message = entry["message"] as? [String: Any]
             else { continue }
 

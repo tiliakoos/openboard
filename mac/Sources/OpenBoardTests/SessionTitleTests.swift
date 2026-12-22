@@ -31,6 +31,9 @@ func runSessionTitleTests() {
             line(["type": "user", "message": [
                 "content": "<command-name>/model</command-name>\n<command-args></command-args>",
             ]]),
+            line(["type": "user", "isMeta": true, "message": [
+                "content": [["type": "text", "text": "Base directory for this skill: /tmp"]],
+            ]]),
             line(["type": "user", "message": ["content": "Fix the flaky login test"]]),
         ].joined(separator: "\n")
         expectEqual(SessionTitle.firstUserMessage(inJSONL: jsonl), "Fix the flaky login test")
