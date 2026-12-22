@@ -24,8 +24,9 @@ Wilson's `camwilso/openboard` and left that fork network on 2026-11-22, after up
 
 - **Work on `main`**, linearly. No release branches or tags. `CFBundleVersion` is the commit
   count, so never rewrite `main`'s history.
-- `upstream` is still a remote, **fetch-only** (its push URL is `DISABLED`). Cherry-pick
-  from it if something there is worth having; nothing is merged from it wholesale.
+- There is no `upstream` remote (removed 2026-12-22; nothing there was missing here). To
+  cherry-pick from Cam's repo, add it back: `git remote add upstream
+  https://github.com/camwilso/openboard.git`. Never merge from it wholesale.
 - Keep Cam's copyright line in LICENSE (MIT requires it) and the credit in README.
 
 Daily loop: edit, `mac/tools/reload.sh`, `swift run OpenBoardTests`, commit, `git push`.
