@@ -28,6 +28,17 @@ struct PopoverView: View {
 
     private let width: CGFloat = 376
 
+    /// Rows the session list shows at once. Only the padless list can be longer.
+    private static let scrollsPast = 10
+
+    /// The session being dragged, and how far. A gesture state, so a drag that is
+    /// cancelled rather than ended cannot leave a row hanging.
+    @GestureState private var drag: SessionDrag?
+    private struct SessionDrag: Equatable {
+        let id: String
+        let offset: CGFloat
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -252,16 +263,12 @@ struct PopoverView: View {
         let rows = rows
         return VStack(alignment: .leading, spacing: 0) {
             SectionLabel(padLive ? "Agent keys" : "Sessions")
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, slot in
-                SessionRow(
-                    slot: slot,
-                    capID: board.caps[slot.key],
-                    padLive: padLive,
-                    jump: { commands.jump(slot.slot) },
-                    release: { commands.release(slot.slot) },
-                    moveUp: step(from: slot, to: index > 0 ? rows[index - 1] : nil, by: -1),
-                    moveDown: step(from: slot, to: index < rows.count - 1 ? rows[index + 1] : nil, by: 1)
-                )
+            if rows.count > Self.scrollsPast {
+                // The half row is what says there is more.
+                ScrollView { sessionRows(rows) }
+                    .frame(height: (CGFloat(Self.scrollsPast) + 0.5) * SessionRow.height)
+            } else {
+                sessionRows(rows)
             }
         }
         .padding(.horizontal, 8)
@@ -270,18 +277,67 @@ struct PopoverView: View {
     }
 
     /**
-     Moving a session one place, or nil when there is nowhere to go.
+     The rows, draggable into another order.
 
-     With the pad it is one key, into a free one if that is what is there. Without it
-     the free keys are not listed, so a move has to land on the neighbouring *row*:
-     stepping into a hidden free key would look like nothing happened.
+     The dragged row follows the pointer and the others step aside by a row's height, all
+     by offset: the order itself changes once, on the drop. On that drop the offsets go
+     and the rows move by the same amount in one update, so neither may animate, or every
+     row would jump and slide back.
      */
-    private func step(from slot: SlotView, to neighbour: SlotView?, by direction: Int) -> (() -> Void)? {
-        if padLive {
-            let inRange = direction < 0 ? slot.slot > 1 : slot.slot < BoardLayout.slotCount
-            return inRange ? { commands.move(slot.slot, direction) } : nil
+    private func sessionRows(_ rows: [SlotView]) -> some View {
+        let dragRows = rows.map(\.dragRow)
+        let from = drag.flatMap { drag in rows.firstIndex { $0.id == drag.id } }
+        let to = from.map { dropTarget(of: $0, offset: drag?.offset ?? 0, in: dragRows) }
+        return VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, slot in
+                let isDragged = index == from
+                let steps = from.flatMap { from in
+                    to.map { RowDrag.shift(of: index, from: from, to: $0) }
+                } ?? 0
+                SessionRow(
+                    slot: slot,
+                    capID: board.caps[slot.key],
+                    padLive: padLive,
+                    isDragged: isDragged,
+                    jump: { jump(to: slot) },
+                    takeOff: { slot.sessionID.map(commands.takeOff) }
+                )
+                .offset(y: isDragged ? drag?.offset ?? 0 : CGFloat(steps) * SessionRow.height)
+                .animation(from == nil || isDragged ? nil : .snappy(duration: 0.18), value: steps)
+                .zIndex(isDragged ? 1 : 0)
+                // Ahead of the row's own button, so letting go does not also open the chat.
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                        .updating($drag) { value, drag, _ in
+                            drag = SessionDrag(id: slot.id, offset: value.translation.height)
+                        }
+                        .onEnded { value in
+                            drop(index, offset: value.translation.height, in: rows)
+                        },
+                    including: slot.isDraggable ? .all : .subviews
+                )
+            }
         }
-        return neighbour.map { neighbour in { commands.move(slot.slot, neighbour.slot - slot.slot) } }
+    }
+
+    private func dropTarget(of index: Int, offset: CGFloat, in rows: [RowDrag.Row]) -> Int {
+        RowDrag.target(from: index, offset: offset, rowHeight: SessionRow.height, rows: rows)
+    }
+
+    private func drop(_ index: Int, offset: CGFloat, in rows: [SlotView]) {
+        let target = dropTarget(of: index, offset: offset, in: rows.map(\.dragRow))
+        guard target != index, let moved = rows[index].sessionID, let beside = rows[target].sessionID
+        else { return }
+        commands.place(moved, beside, target > index)
+    }
+
+    /// A session with a key is raised as its key would raise it; one without, by its id.
+    private func jump(to session: SlotView) {
+        if session.slot > 0 {
+            commands.jump(session.slot)
+        } else if let id = session.sessionID {
+            commands.jumpToSession(id)
+        }
     }
 
     // MARK: off the board
@@ -377,14 +433,16 @@ struct SessionRow: View {
     let capID: String?
     /// Whether this row is a key on the desk or just a session in a list.
     let padLive: Bool
+    /// Under the pointer, lifted off the list.
+    var isDragged = false
     var jump: () -> Void = {}
-    var release: () -> Void = {}
-    /// Nil when there is nowhere to move to, which hides the control.
-    var moveUp: (() -> Void)?
-    var moveDown: (() -> Void)?
+    var takeOff: () -> Void = {}
     @State private var hovering = false
 
-    private var showsControls: Bool { slot.isOccupied && hovering }
+    /// Fixed for a session's row, because a drag counts in rows.
+    static let height: CGFloat = 44
+
+    private var showsControls: Bool { slot.isOccupied && (hovering || isDragged) }
 
     var body: some View {
         // The hover controls are *siblings* of the row button, not children. Nested
@@ -399,30 +457,36 @@ struct SessionRow: View {
                 .allowsHitTesting(slot.isOccupied)
 
             if showsControls {
-                // Hover sits on the row *position* — `SlotView.id` is the slot — so after
-                // a move the pointer is over whatever now occupies this row. Moving two
-                // keys is two hovers, not two clicks in place; with six keys that is fine.
                 HStack(spacing: 0) {
-                    if let moveUp {
-                        control("chevron.up", action: moveUp, help: padLive
-                            ? "Move this session up one key. Whatever is on that key swaps places."
-                            : "Move this session up. It swaps places with the one above.")
-                    }
-                    if let moveDown {
-                        control("chevron.down", action: moveDown, help: padLive
-                            ? "Move this session down one key. Whatever is on that key swaps places."
-                            : "Move this session down. It swaps places with the one below.")
+                    // Says the row can be dragged. The whole row is the handle.
+                    if slot.isDraggable {
+                        Image(systemName: "line.3.horizontal")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 5)
+                            .help(slot.sidebar == nil
+                                ? "Drag to reorder."
+                                : "Drag to reorder. The thread moves in T3 Code too.")
+                            .accessibilityHidden(true)
                     }
                     control("xmark.circle.fill", action: {
                         // The next session slides up into this row, under the pointer: hide
                         // the controls so a second click cannot take that one off too.
                         hovering = false
-                        release()
+                        takeOff()
                     }, help: "Take this session \(padLive ? "off the board" : "out of the menu bar"). "
                         + "It keeps running and stays listed below, "
                         + "and comes back when you put it back or it asks for you.")
                 }
                 .padding(.trailing, 3)
+            }
+        }
+        .frame(height: slot.isOccupied ? Self.height : nil)
+        .background {
+            if isDragged {
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(.regularMaterial)
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
             }
         }
         .onHover { hovering = $0 }
@@ -470,14 +534,17 @@ struct SessionRow: View {
                         .foregroundStyle(slot.isOccupied ? .primary : .tertiary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    if slot.isPinned {
+                    if slot.sidebar?.row.isPinned == true {
                         Image(systemName: "pin.fill")
                             .font(.system(size: 8.5))
                             .foregroundStyle(.tertiary)
-                            .help(padLive
-                                ? "Put on the board by hand — nothing automatic will take its key. "
-                                    + "Like every key, it moves up when an earlier one frees."
-                                : "Put here by hand — nothing automatic will take its place.")
+                            .help("Pinned in T3 Code.")
+                    }
+                    if slot.isPinned, padLive {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 8.5))
+                            .foregroundStyle(.tertiary)
+                            .help("Put on the board by hand — nothing automatic will take its key.")
                     }
                 }
 

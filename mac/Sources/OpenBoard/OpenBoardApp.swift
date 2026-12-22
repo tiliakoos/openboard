@@ -90,11 +90,14 @@ struct BoardCommands: Sendable {
     var saveCalibration: @MainActor ([Int]) -> Bool = { _ in false }
     /// Fun mode. Calling it while it runs cancels it.
     var playCountdown: @MainActor () -> Void = {}
-    /// Take the session on a key off the board. It keeps running and stays listed off
-    /// the board, and is not put back by itself until it asks for attention.
-    var release: @MainActor (Int) -> Void = { _ in }
-    /// Move the session on a key up (-1) or down (+1) one key, swapping with what is there.
-    var move: @MainActor (Int, Int) -> Void = { _, _ in }
+    /// Take a session off the board, or out of the menu bar with the pad away. It keeps
+    /// running and stays listed off the board, and is not put back by itself until it
+    /// asks for attention.
+    var takeOff: @MainActor (String) -> Void = { _ in }
+    /// Undo that: on a free key if there is one, and without one while the pad is away.
+    var putBack: @MainActor (String) -> Void = { _ in }
+    /// Move a session directly below (true) or above another — in T3 too, for a thread.
+    var place: @MainActor (_ session: String, _ target: String, _ below: Bool) -> Void = { _, _, _ in }
     /// Put a session from the off-board list on a key, pinned. Whatever held the key
     /// goes off the board.
     var assign: @MainActor (String, Int) -> Void = { _, _ in }
@@ -216,8 +219,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.controller?.saveCalibration(observed: observed) ?? false
         },
         playCountdown: { [weak self] in self?.controller?.playCountdown() },
-        release: { [weak self] slot in self?.controller?.release(slot: slot) },
-        move: { [weak self] slot, delta in self?.controller?.move(slot: slot, by: delta) },
+        takeOff: { [weak self] session in self?.controller?.takeOff(sessionID: session) },
+        putBack: { [weak self] session in self?.controller?.putBack(sessionID: session) },
+        place: { [weak self] session, target, below in
+            self?.controller?.place(sessionID: session, beside: target, below: below)
+        },
         assign: { [weak self] session, slot in self?.controller?.assign(sessionID: session, toSlot: slot) },
         jumpToSession: { [weak self] session in self?.controller?.jump(toSession: session) },
         dismiss: { [weak self] session in self?.controller?.dismiss(sessionID: session) },

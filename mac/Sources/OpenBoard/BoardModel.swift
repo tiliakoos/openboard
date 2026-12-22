@@ -237,7 +237,8 @@ struct SlotView: Identifiable, Equatable {
     /// path anything can open.
     var cwd: String?
 
-    var id: Int { slot }
+    /// The session, so a row keeps its identity as it moves between keys.
+    var id: String { sessionID ?? "slot \(slot)" }
 
     var key: String { BoardLayout.key(forSlot: slot) ?? "AG\(slot - 1)" }
     /// Holds a session record — including one that has ended and not yet been pruned.

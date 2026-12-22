@@ -2749,18 +2749,75 @@ final class BoardController: ObservableObject {
     }
 
     /**
-     Take a session off its key, by hand.
+     Move a session directly above or below another, by hand.
+
+     A T3 thread moves in T3 itself, so the menu bar, the pad and T3's sidebar stay one
+     order. Shown at once, and put back if T3 refuses. Anything else moves only here.
+     */
+    func place(sessionID: String, beside target: String, below: Bool) {
+        let side = below ? "below" : "above"
+        let what = "moved \(sessionID.prefix(8)) \(side) \(target.prefix(8))"
+        guard let threadID = T3Code.threadID(fromSession: sessionID),
+              t3Sidebar.contains(where: { $0.threadID == threadID })
+        else {
+            guard registry.place(sessionID: sessionID, beside: target, below: below) else { return }
+            Log.write(what)
+            publish()
+            Task { await paint() }
+            return
+        }
+        let moves = T3Code.threadID(fromSession: target).map {
+            T3Code.sidebarMoves(moving: threadID, beside: $0, below: below, in: t3Sidebar, now: Date())
+        } ?? []
+        guard !moves.isEmpty else {
+            Log.write("\(what): refused, T3 has no place there")
+            return
+        }
+        let moved = Set(moves.map(\.threadID))
+        t3Moves.removeAll { moved.contains($0.move.threadID) }
+        t3Moves += moves.map { ($0, Date().addingTimeInterval(30)) }
+        followSidebar()
+        publish()
+        Task { await paint() }
+        Task {
+            switch await t3Client.reorder(moves) {
+            case .sent:
+                Log.write("\(what), in T3 too")
+            case let .failed(detail):
+                Log.write("\(what): T3 refused it (\(detail)) — put back")
+                // Only these: it may have been dragged again since.
+                t3Moves.removeAll { moves.contains($0.move) }
+                followSidebar()
+                publish()
+                await paint()
+            }
+        }
+    }
+
+    /**
+     Take a session off its key, by hand — or, while the pad is away, out of the menu bar.
 
      The session keeps running and stays listed off the board, where it can be put back.
      It is not put back by itself until it next asks for attention — you took it off for
      a reason. The freed key goes to whoever is waiting for one. A session whose process
      died is dropped from the list by `prune` as before.
      */
-    func release(slot: Int) {
-        guard let entry = registry.entry(forSlot: slot),
-              registry.bench(sessionID: entry.sessionID) != nil
+    func takeOff(sessionID: String) {
+        if !registry.isKnown(sessionID) { enlistListed(sessionID) }
+        guard registry.bench(sessionID: sessionID) != nil || registry.hold(sessionID: sessionID)
         else { return }
-        Log.write("took slot \(slot) off the board (\(entry.sessionID.prefix(8))) — stays off until put back")
+        Log.write("took \(sessionID.prefix(8)) off the board — stays off until put back")
+        rebalanceBoard()
+        publish()
+        Task { await paint() }
+    }
+
+    /// Show a session from the off-board list with the others again: on a free key if
+    /// there is one, and without one while the pad is away. Nobody loses a key for it.
+    func putBack(sessionID: String) {
+        if !registry.isKnown(sessionID) { enlistListed(sessionID) }
+        guard registry.putBack(sessionID: sessionID) else { return }
+        Log.write("put \(sessionID.prefix(8)) back by hand")
         rebalanceBoard()
         publish()
         Task { await paint() }
@@ -2826,19 +2883,6 @@ final class BoardController: ObservableObject {
         let outcome = Focus.raise(view)
         if case .raised = outcome, let here { backHistory.record(here) }
         Log.write("jump to \(sessionID.prefix(8)) (off the board) -> \(outcome)")
-    }
-
-    /// Put a session on the key `delta` places away, swapping with whatever is there.
-    /// The registry decides; this logs, publishes and paints — same shape as `release`.
-    func move(slot: Int, by delta: Int) {
-        var target = slot + delta
-        while registry.reserved.contains(target) { target += delta }
-        guard let entry = registry.entry(forSlot: slot),
-              registry.move(sessionID: entry.sessionID, toSlot: target)
-        else { return }
-        Log.write("moved slot \(slot) -> \(target) (\(entry.sessionID.prefix(8)))")
-        publish()
-        Task { await paint() }
     }
 
     func forgetAllSessions() {
