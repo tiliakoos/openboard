@@ -85,10 +85,6 @@ public enum HarnessDetector {
             id: "hermes", name: "Hermes Agent", harnessID: "hermes",
             homePaths: [".hermes"], commands: ["hermes"]
         ),
-        Agent(
-            id: "pi", name: "Pi", harnessID: "pi",
-            homePaths: [".pi"], commands: ["pi"]
-        ),
     ]
 
     /**

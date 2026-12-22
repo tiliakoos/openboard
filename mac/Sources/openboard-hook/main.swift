@@ -76,8 +76,8 @@ object["hook_ppid"] = Int(getppid())
  Which agent this hook belongs to.
 
  Taken from the command line rather than guessed from the payload, because the command
- is the one thing we write: Claude Code's settings.json, Hermes' config.yaml and Pi's
- extension each invoke this binary and each can name themselves. Absent means Claude
+ is the one thing we write: Claude Code's settings.json and Hermes' config.yaml
+ each invoke this binary and each can name themselves. Absent means Claude
  Code, so every settings.json already out there keeps working untouched.
 
  It matters because eligibility is fail-closed on `CLAUDE_CODE_ENTRYPOINT`, which the

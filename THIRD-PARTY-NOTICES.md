@@ -59,11 +59,10 @@ respective owners. This project is not affiliated with or endorsed by any of the
 Vendored from [CodexBar](https://github.com/steipete/CodexBar)'s bundled
 `ProviderIcon-*.svg` set as `mac/Sources/OpenBoardKit/ProviderIcons.swift`.
 
-Two marks CodexBar does not carry come from their owners instead: Pi's from `pi.dev`'s
-favicon, as vector paths in the same file, and Hermes Agent's from
+One mark CodexBar does not carry comes from its owner instead: Hermes Agent's, from
 `hermes-agent.nousresearch.com/favicon.ico`, embedded as a PNG in `ProviderRasters.swift`
 because it is a portrait rather than a shape.
 
-Each mark belongs to its owner — Anthropic, Nous Research, Earendil — and appears here
+Each mark belongs to its owner — Anthropic, Nous Research — and appears here
 only to identify that product in the list of harnesses. No affiliation or endorsement is
 implied.

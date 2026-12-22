@@ -37,7 +37,7 @@ Also skipped: the Codex plugin packaging (`.codex-plugin/`, `skills/`, `agents/o
 
 | | |
 |---|---|
-| Source | `CodexBar.app/Contents/Resources/ProviderIcon-claude.svg`, and Pi's own favicon |
+| Source | `CodexBar.app/Contents/Resources/ProviderIcon-claude.svg` |
 | Here | `mac/Sources/OpenBoardKit/ProviderIcons.swift` |
 | Also | `ProviderRasters.swift` — Hermes Agent's favicon, embedded as a PNG |
 

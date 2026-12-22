@@ -173,8 +173,7 @@ is what makes the suite possible at all.
   entrypoints, and honest `limitations`. Claude Code is wired end to end and its
   `settings.json` is merged (with a backup); T3 Code is read from its own server with a
   token, and its Claude threads' own hooks stay refused (`sdk-ts`) or each would hold two
-  keys; Hermes and Pi are described, and the app hands over text rather than editing
-  their config.
+  keys; Hermes is described, and the app hands over text rather than editing its config.
 - **Paths: `AppPaths.swift` is the authority.** State, calibration, registry and the
   socket live in `~/Library/Application Support/OpenBoard/`; logs in
   `~/Library/Logs/OpenBoard/app.log`. `~/.claude/openboard/` is a legacy fallback only —

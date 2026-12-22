@@ -1975,8 +1975,7 @@ final class BoardController: ObservableObject {
              and replaces the whole `delegatingAgentIDs` set — never trusted as a running total
              across `Stop`s. This is a no-op for every event that does not map to
              `.done` — Claude Code's `Stop` is the case this override exists for, but
-             other harnesses' `.done`-mapped events (Pi's `turn_end`/`agent_settled`,
-             `SessionRegistry.swift`) and a `Notification` subtype remapped to `.done`
+             another harness's `.done`-mapped events and a `Notification` subtype remapped to `.done`
              (`HarnessPane`'s picker) reach the same override too — so a plain turn with
              no background work writes exactly the same `.done` it always has.
 

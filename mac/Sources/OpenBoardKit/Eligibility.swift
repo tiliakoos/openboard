@@ -104,7 +104,7 @@ public enum Eligibility {
         /*
          Another harness, which the entry-point allowlist below cannot speak about.
 
-         `CLAUDE_CODE_ENTRYPOINT` is Claude Code's variable. Hermes and Pi do not set it
+         `CLAUDE_CODE_ENTRYPOINT` is Claude Code's variable. Hermes does not set it
          and never will, so applying the allowlist to their events would refuse every
          one of them as an unknown surface — a fail-closed rule doing exactly its job on
          a question it was not asked.

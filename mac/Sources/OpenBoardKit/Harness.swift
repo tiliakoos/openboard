@@ -14,23 +14,21 @@ import Foundation
  `Harness` and teaching the mapper its event names; it does not mean finding four
  scattered places that assumed Claude Code.
 
- ## Three, and they are not equal
+ ## They are not equal
 
- Claude Code is wired end to end and OpenBoard writes its file. Hermes and Pi are wired
- as far as they can be: the same helper, the same socket, the same payload fields — but
- their configuration is theirs to edit, so the app hands over the exact text instead of
- writing YAML into somebody's file or dropping a TypeScript module into their extension
- directory.
+ Claude Code is wired end to end and OpenBoard writes its file. Hermes is wired as far as
+ it can be: the same helper, the same socket, the same payload fields — but its
+ configuration is its own to edit, so the app hands over the exact text instead of writing
+ YAML into somebody's file.
 
- What a fourth would need, since the list no longer says so on screen: a way to run or
+ What another would need, since the list no longer says so on screen: a way to run or
  call a command on session events, a per-session id stable for the life of the session,
  an event when a turn starts, ends and needs a human, and a local process — the board is
  driven over USB or Bluetooth from this Mac.
 
  Each also carries its `limitations`, and those are load-bearing rather than a
- disclaimer. Hermes has no completion event, so a Hermes key never turns green. Pi has
- no documented approval event, so a Pi key never turns orange — which is the state this
- whole board exists for. Saying that on the pane is the difference between a feature and
+ disclaimer. Hermes has no completion event, so a Hermes key never turns green.
+ Saying that on the pane is the difference between a feature and
  a screen describing behaviour that does not exist.
  */
 public struct Harness: Sendable, Identifiable, Equatable {
@@ -54,9 +52,8 @@ public struct Harness: Sendable, Identifiable, Equatable {
 
      Claude Code's file is JSON that can be merged safely — every unrelated key and any
      other tool's hooks on the same events survive, and the previous version is backed
-     up beside it. The others are not: Hermes keeps YAML, and Pi has no out-of-process
-     hooks at all. Editing somebody's YAML by machine risks their comments and ordering,
-     and there is no honest way to "install" into a mechanism that does not exist.
+     up beside it. Hermes keeps YAML, and editing somebody's YAML by
+     machine risks their comments and ordering.
 
      So those two hand over the exact text instead. It is a worse experience and a true
      one, which is the trade this project keeps making.
@@ -321,81 +318,6 @@ extension Harness {
     )
 
     /**
-     Pi, the coding agent harness.
-
-     The one that does not fit, and the pane says so. Pi has **no out-of-process hook
-     mechanism** — its extensions are in-process TypeScript, loaded from
-     `~/.pi/agent/extensions/`. There is no command for OpenBoard to install into a
-     config file, because there is no config file that runs commands.
-
-     What there is instead is an extension that forwards the same JSON to the same
-     socket. Twelve lines, shipped as text to paste rather than a file written into
-     somebody's extension directory by a keyboard app.
-
-     Its event names are its own — `turn_end` is what Claude calls `Stop` — and unlike
-     Hermes it does have one, so a Pi session shows green.
-     */
-    public static let pi = Harness(
-        id: "pi",
-        name: "Pi",
-        isSupported: true,
-        settingsPath: "~/.pi/agent/extensions/",
-        entrypointVariable: nil,
-        entrypoints: [],
-        events: [
-            ("session_start", nil),
-            ("agent_start", nil),
-            ("turn_start", nil),
-            ("turn_end", nil),
-            ("session_shutdown", nil),
-        ],
-        surfaces: [
-            Surface(
-                id: "terminal",
-                name: "Terminal",
-                detection: "`session_id` and `cwd`, forwarded by the extension.",
-                jump: "The owning process's tty, when the session was started from one."
-            ),
-            Surface(
-                id: "sdk",
-                name: "Embedded and RPC modes",
-                detection: "—",
-                jump: "—",
-                unsupported: "Pi embeds in other apps. Those sessions are not something "
-                    + "a key can raise."
-            ),
-        ],
-        limitations: [
-            "No approval event is documented, so a Pi key never turns orange — the one "
-                + "state this board exists for.",
-            "In-process extensions only, so setup is a file you add rather than a "
-                + "command OpenBoard can install.",
-        ],
-        setup: .manual(
-            path: "~/.pi/agent/extensions/openboard.ts",
-            snippet: """
-            import { spawn } from "node:child_process";
-
-            const send = (name: string, ctx: any) =>
-              spawn("OPENBOARD", ["--harness", "pi", "--event", name], { stdio: ["pipe"] })
-                .stdin.end(JSON.stringify({
-                  hook_event_name: name,
-                  session_id: ctx?.sessionId,
-                  cwd: process.cwd(),
-                }));
-
-            export default (pi: any) => {
-              for (const name of [
-                "session_start", "agent_start", "turn_start", "turn_end", "session_shutdown",
-              ]) {
-                pi.on(name, (ctx: any) => send(name, ctx));
-              }
-            };
-            """
-        )
-    )
-
-    /**
      T3 Code, for every provider it runs.
 
      The one harness with no hooks in it. T3's thread model already knows what every
@@ -520,6 +442,6 @@ extension Harness {
     )
 
     /// Every harness the app knows about.
-    public static let all: [Harness] = [.claudeCode, .t3code, .cursor, .hermes, .pi]
+    public static let all: [Harness] = [.claudeCode, .t3code, .cursor, .hermes]
 
 }

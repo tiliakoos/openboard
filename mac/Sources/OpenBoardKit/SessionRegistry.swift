@@ -1053,23 +1053,6 @@ public enum EventMapper {
             return .ended
 
         /*
-         Pi.
-
-         In-process TypeScript rather than shell hooks, so the extension does the
-         forwarding — but it forwards the same shape, and these are its event names.
-         `turn_end` is the one Claude calls `Stop`: a turn finished and nobody has been
-         back to look at it yet.
-        */
-        case "turn_start", "agent_start":
-            return .working
-        case "turn_end", "agent_settled":
-            return .done
-        case "session_start":
-            return .idle
-        case "session_shutdown":
-            return .ended
-
-        /*
          T3 Code.
 
          Not hooks: `T3Code` reads T3's server and synthesizes these, one per change in

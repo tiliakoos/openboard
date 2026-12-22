@@ -546,7 +546,7 @@ func runHarnessTests() {
         )
         expectEqual(
             Set(OpenBoardKit.Harness.all.map(\.id)),
-            ["claude-code", "t3code", "cursor", "hermes", "pi"]
+            ["claude-code", "t3code", "cursor", "hermes"]
         )
     }
 
@@ -569,9 +569,6 @@ func runHarnessTests() {
                     snippet.contains("OPENBOARD"),
                     "\(harness.name)'s snippet has no placeholder for the helper path"
                 )
-                // Both parts, not the joined string: the YAML form writes
-                // `--harness hermes` while the TypeScript form passes
-                // `["--harness", "pi"]`, and only one of those contains the other.
                 expect(
                     snippet.contains("--harness") && snippet.contains(harness.id),
                     "\(harness.name)'s snippet does not identify itself, so eligibility "
@@ -602,8 +599,8 @@ func runHarnessTests() {
     }
 
     test("a harness names the states it can never reach") {
-        // Hermes has no completion event and Pi no approval event. Those are colors
-        // that will never appear on the board, which is not a footnote.
+        // Hermes has no completion event. That is a color that will never appear on the
+        // board, which is not a footnote.
         let produced = { (harness: OpenBoardKit.Harness) -> Set<SessionState> in
             Set(harness.events.compactMap { EventMapper.state(for: $0.name) })
         }
@@ -612,12 +609,6 @@ func runHarnessTests() {
             "Hermes gained a completion event — its limitation should go"
         )
         expect(!OpenBoardKit.Harness.hermes.limitations.isEmpty, "and it must say so")
-
-        expect(
-            !produced(.pi).contains(.awaiting),
-            "Pi gained an approval event — its limitation should go"
-        )
-        expect(!OpenBoardKit.Harness.pi.limitations.isEmpty, "and it must say so")
 
         // Claude Code reaches every state, which is why it has nothing to declare.
         expect(OpenBoardKit.Harness.claudeCode.limitations.isEmpty)
@@ -628,11 +619,10 @@ func runHarnessTests() {
         // hook command names the harness instead — and an unknown name is still refused.
         let payload = Eligibility.Payload(sessionID: "s1")
         expect(Eligibility.evaluate(env: [:], payload: payload, harness: "hermes").eligible)
-        expect(Eligibility.evaluate(env: [:], payload: payload, harness: "pi").eligible)
         expect(!Eligibility.evaluate(env: [:], payload: payload, harness: "made-up").eligible)
         // A session id is still required, whoever sent it.
         expect(
-            !Eligibility.evaluate(env: [:], payload: Eligibility.Payload(), harness: "pi").eligible
+            !Eligibility.evaluate(env: [:], payload: Eligibility.Payload(), harness: "hermes").eligible
         )
         // And a subagent is a subagent regardless of harness.
         expect(
@@ -835,8 +825,8 @@ func runHarnessSeenTests() {
 
     test("it round-trips, because forgetting it resets the pane") {
         var prefs = Preferences.default
-        prefs.harnessesSeen = ["claude-code", "pi"]
-        expectEqual(Preferences.merging(prefs.json).harnessesSeen, ["claude-code", "pi"])
+        prefs.harnessesSeen = ["claude-code", "hermes"]
+        expectEqual(Preferences.merging(prefs.json).harnessesSeen, ["claude-code", "hermes"])
     }
 
     test("an event names its harness, and Claude Code is the default") {

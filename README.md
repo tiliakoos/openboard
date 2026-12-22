@@ -49,8 +49,7 @@ a rainbow while you dictate.
 | **T3 Code** | polls T3's local server with a token | opens that thread |
 | **Cursor** (Agents window) | Cursor runs Claude Code's hooks for its own chats | opens that chat |
 
-Hermes Agent and Pi are described too, with their gaps stated: Hermes has no completion
-event and Pi no approval event. Subagents, child threads and cloud sessions never take a
+Hermes Agent is described too, with its gap stated: it has no completion event. Subagents, child threads and cloud sessions never take a
 key, by design — one fan-out would fill the board.
 
 ## More sessions than keys

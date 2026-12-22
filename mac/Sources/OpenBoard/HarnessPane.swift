@@ -14,18 +14,14 @@ import SwiftUI
  pane, ordered the way setup actually goes: is it wired, what do its events mean, and
  where does it work.
 
- ## Three harnesses, not equally
+ ## Not equally
 
- Claude Code is wired end to end and OpenBoard writes its file. Hermes and Pi share the
- same helper, socket and payload fields, but their configuration is theirs — so the pane
- hands over the exact text to paste rather than writing YAML into somebody's file or
- dropping a TypeScript module into their extension directory.
+ Claude Code is wired end to end and OpenBoard writes its file. Hermes shares the same
+ helper, socket and payload fields, but its configuration is its own — so the pane hands
+ over the exact text to paste rather than writing YAML into somebody's file.
 
- Its limitations are shown in orange, and they are not a disclaimer:
- Hermes has no completion event, so its keys never turn green, and Pi has no documented
- approval event, so its keys never turn orange — which is the state this board exists
- for. A tab that showed three logos and hid that would be the failure this project keeps
- auditing out.
+ Its limitation is shown in orange, and it is not a disclaimer: Hermes has no completion
+ event, so its keys never turn green.
  */
 struct HarnessPane: View {
     @EnvironmentObject private var board: BoardModel
@@ -231,9 +227,7 @@ struct HarnessPane: View {
     /**
      For a harness whose configuration OpenBoard will not edit.
 
-     Hermes keeps YAML, where a machine edit risks comments and ordering, and Pi has no
-     out-of-process hooks at all — there is no file that runs commands to install into.
-     So the exact text is handed over, with the real binary path already substituted,
+     Hermes keeps YAML, where a machine edit risks comments and ordering. So the exact text is handed over, with the real binary path already substituted,
      and a button that puts it on the clipboard.
      */
     private func manualSetup(path: String, snippet: String) -> some View {
