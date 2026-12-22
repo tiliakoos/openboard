@@ -132,6 +132,9 @@ for socketPath in candidates {
     // A send timeout, so a stuck app cannot hold a session's prompt open.
     var timeout = timeval(tv_sec: 1, tv_usec: 0)
     setsockopt(handle, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+    // Or an app that quits mid-write kills this process with SIGPIPE — a failed hook.
+    var on: Int32 = 1
+    setsockopt(handle, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
 
     let size = socklen_t(MemoryLayout<sockaddr_un>.size)
     let connected = withUnsafePointer(to: &address) { pointer in

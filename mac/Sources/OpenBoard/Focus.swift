@@ -162,7 +162,7 @@ enum Focus {
      approximate wins.
      */
     private static func activateVSCode() -> Outcome {
-        switch run("tell application \"Visual Studio Code\" to activate") {
+        switch run("tell application \"Visual Studio Code\" to activate", forApp: "Visual Studio Code") {
         case .success:
             return .raised(method: "vscode-app")
         case let .failure(message):
@@ -393,7 +393,7 @@ enum Focus {
         guard isRunning(bundleID: "dev.warp.Warp-Stable") else { return .notFound }
         guard let pid = slot.pid,
               let value = ProcessEnvironment.value(of: "WARP_FOCUS_URL", pid: pid),
-              let url = URL(string: value)
+              let url = URL(string: value), url.scheme?.hasPrefix("warp") == true
         else { return .failed("no WARP_FOCUS_URL in the session's environment") }
         guard NSWorkspace.shared.open(url) else { return .failed("Warp refused \(value)") }
         return .raised(method: "warp-session")
