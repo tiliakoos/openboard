@@ -17,12 +17,8 @@ public protocol PadTransport: AnyObject, Sendable {
     func open() throws
     func close()
     func onLine(_ handler: @escaping HIDDevice.LineHandler)
-    func prepare(threads: [CodexProtocol.ThreadState]) -> [Data]
-    func prepare(lighting: CodexProtocol.LightingConfig) -> [Data]
     func write(batch: [[Data]]) async throws
     func write(batch: [[Data]], whileCurrent: @escaping @Sendable () async -> Bool) async throws
-    func send(threads: [CodexProtocol.ThreadState]) async throws
-    func send(lighting: CodexProtocol.LightingConfig) async throws
     /// Running totals since the transport was created. Diffed by the caller.
     var ackStats: AckStats { get }
 }
@@ -80,6 +76,31 @@ extension HIDDevice: PadTransport {}
 
 extension PadTransport {
     public var ackStats: AckStats { AckStats() }
+
+    /// Frame a thread-status call. Uses the hand-built JSON so field order matches
+    /// upstream exactly — see CodexProtocol.requestJSON for why that matters.
+    public func prepare(threads: [CodexProtocol.ThreadState]) -> [Data] {
+        frame(.threadStatus, "[" + threads.map(\.json).joined(separator: ",") + "]")
+    }
+
+    /// Frame a lighting-config call.
+    public func prepare(lighting: CodexProtocol.LightingConfig) -> [Data] {
+        frame(.rgbConfig, lighting.json)
+    }
+
+    private func frame(_ method: CodexProtocol.Method, _ params: String) -> [Data] {
+        CodexProtocol.frame(
+            CodexProtocol.requestJSON(method: method, params: params, id: CodexProtocol.nextRequestID())
+        )
+    }
+
+    public func send(threads: [CodexProtocol.ThreadState]) async throws {
+        try await write(batch: [prepare(threads: threads)])
+    }
+
+    public func send(lighting: CodexProtocol.LightingConfig) async throws {
+        try await write(batch: [prepare(lighting: lighting)])
+    }
 
     public func write(batch: [[Data]], whileCurrent: @escaping @Sendable () async -> Bool) async throws {
         for reports in batch {

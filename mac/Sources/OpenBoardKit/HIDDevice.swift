@@ -357,36 +357,6 @@ public final class HIDDevice: @unchecked Sendable {
 
     // MARK: - writing
 
-    /// Frame a thread-status call. Uses the hand-built JSON so field order matches
-    /// upstream exactly — see CodexProtocol.requestJSON for why that matters.
-    public func prepare(threads: [CodexProtocol.ThreadState]) -> [Data] {
-        let params = "[" + threads.map(\.json).joined(separator: ",") + "]"
-        return CodexProtocol.frame(
-            CodexProtocol.requestJSON(
-                method: .threadStatus, params: params, id: CodexProtocol.nextRequestID()
-            )
-        )
-    }
-
-    /// Frame a lighting-config call.
-    public func prepare(lighting: CodexProtocol.LightingConfig) -> [Data] {
-        CodexProtocol.frame(
-            CodexProtocol.requestJSON(
-                method: .rgbConfig, params: lighting.json, id: CodexProtocol.nextRequestID()
-            )
-        )
-    }
-
-    /// Fire-and-forget: the device acknowledges, but a status light must never make
-    /// anything wait on the acknowledgement.
-    public func send(threads: [CodexProtocol.ThreadState]) async throws {
-        try await write(batch: [prepare(threads: threads)])
-    }
-
-    public func send(lighting: CodexProtocol.LightingConfig) async throws {
-        try await write(batch: [prepare(lighting: lighting)])
-    }
-
     /**
      Write several prepared calls under one lock acquisition.
 

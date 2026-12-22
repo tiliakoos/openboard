@@ -198,23 +198,6 @@ public final class VirtualPad: PadTransport, @unchecked Sendable {
         self.handler = handler
     }
 
-    public func prepare(threads: [CodexProtocol.ThreadState]) -> [Data] {
-        let params = "[" + threads.map(\.json).joined(separator: ",") + "]"
-        return CodexProtocol.frame(
-            CodexProtocol.requestJSON(
-                method: .threadStatus, params: params, id: CodexProtocol.nextRequestID()
-            )
-        )
-    }
-
-    public func prepare(lighting: CodexProtocol.LightingConfig) -> [Data] {
-        CodexProtocol.frame(
-            CodexProtocol.requestJSON(
-                method: .rgbConfig, params: lighting.json, id: CodexProtocol.nextRequestID()
-            )
-        )
-    }
-
     public func write(batch: [[Data]]) async throws {
         guard isOpen else { throw CodexError.notConnected }
         for reports in batch {
@@ -250,14 +233,6 @@ public final class VirtualPad: PadTransport, @unchecked Sendable {
 
         publish?(snapshot)
         return ackID
-    }
-
-    public func send(threads: [CodexProtocol.ThreadState]) async throws {
-        try await write(batch: [prepare(threads: threads)])
-    }
-
-    public func send(lighting: CodexProtocol.LightingConfig) async throws {
-        try await write(batch: [prepare(lighting: lighting)])
     }
 
     // MARK: - input

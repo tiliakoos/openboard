@@ -76,6 +76,9 @@ Keep this list current — it is what makes upstream diffs tractable.
 - `HIDDevice` counts acknowledgements (on time, timed out, late), round trip by message size and
   IOKit hand-over time (`AckStats`) for the app's once-a-minute `paint stats` log line.
 
+- Framing and single-call sends (`prepare`, `send`) live in a `PadTransport` extension, so the
+  virtual pad shares them.
+
 ## Tracking upstream
 
 ```bash
