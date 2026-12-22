@@ -4,8 +4,7 @@ import Foundation
  The hook helper. Reads a Claude Code hook payload on stdin, forwards it to the app's
  socket, exits.
 
- This is the entire contract with `hooks/install.cjs`: the installed command becomes
- `<path>/openboard-hook --event SessionStart`, so only the target path changes.
+ The installed command is `<path>/openboard-hook --event SessionStart`.
 
  Three rules, all of which the Node version learned the hard way:
 

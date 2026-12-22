@@ -66,7 +66,7 @@ swift run openboard-probe       # hardware diagnostic against a real pad
 tools/bootstrap.sh              # first-time setup on a fresh Mac
 ```
 
-**No Xcode.** This is a SwiftPM package built against the Command Line Tools: there is no
+**No Xcode needed.** This is a SwiftPM package built against the Command Line Tools: no
 `xcodebuild`, no XCTest/swift-testing, and no asset catalog (`actool` is Xcode-only —
 which is why the keycap and icon artwork is compiled in as vector path data, see
 `KeycapCatalog.swift` / `ProviderIcons.swift`). You do need the **macOS 26 SDK**: Liquid
@@ -206,7 +206,8 @@ These read as arbitrary and are not:
   unchanged keys and laps run on the clock. The `paint stats` log line, once a minute,
   is where to look before guessing about lag.
 - `ACT10`/`ACT11` are two switches under one wide keycap; `ACT10` owns the binding and
-  `ACT11` is debounced into it. The joystick and touch sensor emit nothing at all.
+  `ACT11` is debounced into it. The joystick reports as `v.oai.rad`, not `v.oai.hid`
+  (`Joystick.swift`); the touch sensor emits nothing at all.
 
 ## Permanent identifiers
 

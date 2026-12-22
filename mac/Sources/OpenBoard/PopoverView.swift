@@ -1002,7 +1002,6 @@ struct SetupNeededView: View {
     }
 }
 
-
 /**
  Reading the machine, for the moment that takes.
 

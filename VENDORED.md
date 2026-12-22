@@ -42,13 +42,14 @@ Also skipped: the Codex plugin packaging (`.codex-plugin/`, `skills/`, `agents/o
 | Also | `ProviderRasters.swift` — Hermes Agent's favicon, embedded as a PNG |
 
 The converter reads an installed copy of CodexBar, so it is not in this repository; the
-marks it produced are, above. Compiled to vector paths by the same route the keycaps take — there is no asset catalog in a Command Line Tools build, and a vector tints with
+marks it produced are, above. Compiled to vector paths by the same route the keycaps
+take — there is no asset catalog in a Command Line Tools build, and a vector tints with
 the view, which the greyed-out rows depend on.
 
-These are **third-party brand marks**: the Claude mark is Anthropic's, the Codex mark
-OpenAI's, and so on down the list. They are used to identify each vendor's own product
-in a list of agents found on the machine, which is what a mark is for. They are not
-this project's to license, and nothing here implies any of those vendors endorse it.
+These are **third-party brand marks**: the Claude mark is Anthropic's, the Hermes mark
+Nous Research's. They identify each vendor's own product in a list of agents found on the
+machine, which is what a mark is for. They are not this project's to license, and nothing
+here implies either vendor endorses it.
 
 ## Why vendor rather than depend
 

@@ -15,9 +15,8 @@ import Foundation
    and `ACT11` is debounced into it; the cap renders once, spanning two cells. Left
    untreated this fired two actions per press, and when one of them held a key down
    the other typed into it.
- - **The joystick and touch sensor emit nothing.** They are drawn because the pad has
-   them, not because they can be bound. A 25s capture with the joystick in constant
-   use produced 113 encoder events and zero joystick events.
+ - **The touch sensor emits nothing.** It is drawn because the pad has it, not because
+   it can be bound. (The joystick reports as `v.oai.rad` — see `Joystick`.)
 
  Only the six Agent keys are RGB-addressable. The action keys are not individually lit.
  */
@@ -285,7 +284,7 @@ public enum KeyAction: String, CaseIterable, Sendable, Codable {
          .approve, .reject, .snippet, .enter, .shortcut]
     }
 
-    /// Shipped bindings, from `lib/config.cjs`.
+    /// Shipped bindings.
     public static let defaults: [String: KeyAction] = [
         "ACT06": .approve,
         "ACT07": .reject,

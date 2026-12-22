@@ -217,7 +217,6 @@ final class FocusWatcher {
     }
 }
 
-
 /**
  Terminal's tab titles, by tty.
 

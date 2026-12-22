@@ -45,9 +45,7 @@ SOFTWARE.
 
 ## Not redistributed
 
-The native `node-hid` binding is **loaded at runtime** from Work Louder Input or the ChatGPT desktop
-app, whichever is already installed on the user's Mac. No Work Louder or OpenAI binary is copied into
-or distributed with this project.
+No Work Louder or OpenAI binary is copied into or distributed with this project.
 
 Codex, Codex Micro, ChatGPT, OpenAI, Work Louder, Claude, and Claude Code are trademarks of their
 respective owners. This project is not affiliated with or endorsed by any of them.

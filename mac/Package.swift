@@ -4,11 +4,9 @@ import PackageDescription
 /*
  SwiftPM rather than an .xcodeproj, deliberately.
 
- Xcode is not installed on this machine — only the Command Line Tools — so
- `xcodebuild` is unavailable. SwiftUI, AppKit and IOKit all build fine against the
- CLT SDK, and the .app bundle is assembled by tools/build-app.sh, which is the same
- approach the Node version already proved out. A SwiftPM package also opens directly
- in Xcode if it is ever installed, so this costs nothing later.
+ The Command Line Tools are enough to build it: SwiftUI, AppKit and IOKit all build
+ against the CLT SDK, and tools/build-app.sh assembles the .app bundle. The package also
+ opens directly in Xcode.
 
  The consequence to know about: no asset catalogs (actool is an Xcode tool). The
  keycap artwork is therefore compiled *into* the binary as vector path data rather

@@ -92,7 +92,7 @@ keycap icon the menu shows for it. Actions include:
   follow the system mic or Handy, so it stays right when dictation is started or stopped
   from the keyboard
 - **go back** to the window you were in before the last jump; **next / previous session**
-- new Terminal or cmux tab, arrows, tab switching, repaint, all keys off, open the menu
+- new Terminal or cmux tab, arrows, tab switching, repaint, open the menu
 
 By default the dial opens the menu on a press and Settings on a long press. Lights go off after ten
 minutes with no activity (adjustable, never while a key is orange); any press wakes them.

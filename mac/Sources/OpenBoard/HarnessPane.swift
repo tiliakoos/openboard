@@ -223,12 +223,12 @@ struct HarnessPane: View {
 
     // MARK: - hooks
 
-
     /**
      For a harness whose configuration OpenBoard will not edit.
 
-     Hermes keeps YAML, where a machine edit risks comments and ordering. So the exact text is handed over, with the real binary path already substituted,
-     and a button that puts it on the clipboard.
+     Hermes keeps YAML, where a machine edit risks comments and ordering. So the exact
+     text is handed over, with the real binary path already substituted, and a button
+     that puts it on the clipboard.
      */
     private func manualSetup(path: String, snippet: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -632,7 +632,6 @@ struct HarnessPane: View {
         .padding(.horizontal, 12)
         .background(.quaternary.opacity(0.3), in: .rect(cornerRadius: 10))
     }
-
 
     // MARK: - plumbing
 

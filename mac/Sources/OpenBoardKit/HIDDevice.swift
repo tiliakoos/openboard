@@ -413,30 +413,6 @@ public final class HIDDevice: @unchecked Sendable {
         }
     }
 
-    /**
-     Write one message and wait for the device to acknowledge it.
-
-     Not fire-and-forget, which is what this did first and why nothing lit.
-     `IOHIDDeviceSetReport` returns as soon as the report is queued, not when the
-     firmware has acted on it — so a full repaint went out as fourteen reports with no
-     gap, the device acknowledged every one with `ok:1`, and the pad did not change.
-
-     Upstream waits for each reply before sending the next, which is what paces a
-     repaint to roughly 200ms. Guessing a delay instead is not the same thing: the
-     acknowledgement is the only signal that the device has actually consumed the
-     message. Recovered from rather than thrown on, because a missed reply should cost
-     one light, not the whole repaint.
-     */
-    /**
-     Send a bare method and return whatever raw line comes back.
-
-     A diagnostic, not part of the app's normal traffic: the vendor channel is
-     undocumented, so the only way to learn whether a capability exists is to ask and
-     read the answer verbatim rather than through a decoder that assumes a shape.
-
-     Returns nil if nothing arrives within the window — which for an unknown method is
-     itself the answer.
-     */
     /// The last raw reply captured by `askAsync`, for a caller that is spinning a run
     /// loop rather than awaiting.
     public private(set) var lastReply: String?
@@ -469,6 +445,20 @@ public final class HIDDevice: @unchecked Sendable {
         }
     }
 
+    /**
+     Write one message and wait for the device to acknowledge it.
+
+     Not fire-and-forget, which is what this did first and why nothing lit.
+     `IOHIDDeviceSetReport` returns as soon as the report is queued, not when the
+     firmware has acted on it — so a full repaint went out as fourteen reports with no
+     gap, the device acknowledged every one with `ok:1`, and the pad did not change.
+
+     Upstream waits for each reply before sending the next, which is what paces a
+     repaint to roughly 200ms. Guessing a delay instead is not the same thing: the
+     acknowledgement is the only signal that the device has actually consumed the
+     message. Recovered from rather than thrown on, because a missed reply should cost
+     one light, not the whole repaint.
+     */
     private func sendAndAwaitAck(_ reports: [Data], to device: IOHIDDevice) async throws {
         // The id is in the framed payload; read it back rather than threading it
         // through every call site.

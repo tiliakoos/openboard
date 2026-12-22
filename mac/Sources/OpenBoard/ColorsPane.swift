@@ -6,7 +6,8 @@ import SwiftUI
 
  This was two tabs, Keys & Colors and Fun, and the split did not survive the question
  "which one holds the ring?". The ring is a color the board shows; so are the laps that
- fire on it and the toy shows. They were filed under Fun because they are animated, which is a fact about *how* they light rather than about what they are.
+ fire on it and the toy shows. They were filed under Fun because they are animated,
+ which is a fact about *how* they light rather than about what they are.
 
  These are **hardware** colors: the swatch and the LED are the same number. So the
  editor offers the real ones as presets and any hex besides, but no system color picker,
@@ -338,14 +339,6 @@ struct ColorsPane: View {
         }
     }
 
-    /**
-     One lap switch: label hard left, switch hard right.
-
-     A `Toggle` carrying its own label is only as wide as it needs to be, and the
-     enclosing `VStack` centres it — which put the text and the switch together in the
-     middle of the row with empty space on both sides, reading as neither a list nor a
-     form. An explicit `HStack` with a `Spacer` is the only version that cannot drift.
-     */
     /**
      A hold switch, with the color it is talking about.
 

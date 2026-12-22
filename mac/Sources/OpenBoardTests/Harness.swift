@@ -1,19 +1,11 @@
 import Foundation
 
 /**
- A test runner in ninety lines, because neither test framework is usable here.
+ A test runner in ninety lines, so the suite runs with only the Command Line Tools.
 
- Xcode is not installed. XCTest ships only with Xcode, and while the Command Line
- Tools do carry a `Testing.framework`, it is incomplete — `lib_TestingInterop.dylib`
- is absent, so anything built against swift-testing fails to load at run time.
-
- The options were: require Xcode to run the tests, or write the ~90 lines that make
- assertions runnable. Tests that cannot run on the machine that builds the code are
- not tests, so this is the harness. It reports in the same shape as the Node suite —
- pass/fail counts and a non-zero exit — so both can be driven the same way.
-
- Swap this for swift-testing the day Xcode is installed; the assertions read almost
- identically and the test bodies would not change.
+ XCTest ships only with Xcode, and the `Testing.framework` in the Command Line Tools is
+ incomplete — `lib_TestingInterop.dylib` is absent, so anything built against
+ swift-testing fails to load at run time.
  */
 enum Harness {
     nonisolated(unsafe) static var passed = 0

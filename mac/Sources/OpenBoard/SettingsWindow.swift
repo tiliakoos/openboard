@@ -59,7 +59,6 @@ struct SettingsWindow: View {
 
     }
 
-
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 0) {
@@ -1146,8 +1145,6 @@ struct BoardCapView: View {
         }
     }
 }
-
-
 
 /**
  One harness in the sidebar: its mark, its name, and whether it is reporting.

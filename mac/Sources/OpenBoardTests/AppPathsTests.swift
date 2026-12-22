@@ -63,7 +63,6 @@ func runAppPathsTests() {
     }
 }
 
-
 /**
  Which physical key is slot 1.
 

@@ -248,7 +248,6 @@ final class BoardController: ObservableObject {
     private var showTask: Task<Void, Never>?
     private var showSessionID: String?
 
-
     /// While absent, a reconnect should be noticed in about this long.
     private let absentInterval: Duration = .seconds(2)
     /// While present this is drift repair, and can be lazy.
@@ -601,7 +600,6 @@ final class BoardController: ObservableObject {
         }
     }
 
-
     /// One push of the stick is one action, however many samples it emits.
     private func handle(stickAngle angle: Double, deflection: Double) {
         joystick.northAngle = model.preferences.joystick.northAngle
@@ -828,13 +826,6 @@ final class BoardController: ObservableObject {
         }
     }
 
-    /**
-     What the ring should be showing, as the device wants it.
-
-     Dark in `events` mode, which is the default: the ring is a notification surface,
-     not a second status display. A lap fires on a transition and it goes back to
-     nothing — that is what makes a lap mean something.
-     */
     /**
      Watch which session is in front of you.
 
@@ -2070,8 +2061,6 @@ final class BoardController: ObservableObject {
         play(show: show, sessionID: sessionID)
     }
 
-    /// The tty of a live process, so a key can raise the right tab later. Captured at
-    /// claim time because `ps` cannot resolve one for a dead pid.
     /**
      Walk up from a pid until finding a `claude` process.
 
@@ -2095,6 +2084,8 @@ final class BoardController: ObservableObject {
         return nil
     }
 
+    /// The tty of a live process, so a key can raise the right tab later. Captured at
+    /// claim time because `ps` cannot resolve one for a dead pid.
     private static func tty(forPID pid: Int) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/ps")

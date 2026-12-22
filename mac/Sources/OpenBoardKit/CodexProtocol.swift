@@ -246,6 +246,12 @@ public enum CodexProtocol {
     ///
     /// `id` is echoed back in the response, which is how a reply is matched to its
     /// request on a channel carrying unsolicited key events at the same time.
+    /// The same framing for a method this app does not otherwise know. Diagnostics
+    /// only — see `HIDDevice.ask`.
+    public static func requestJSON(methodName: String, params: String, id: Int) -> Data {
+        Data("{\"method\":\"\(methodName)\",\"params\":\(params),\"id\":\(id)}".utf8)
+    }
+
     /**
      Build the request JSON by hand, in upstream's field order.
 
@@ -260,12 +266,6 @@ public enum CodexProtocol {
      failure mode is silence. So the bytes are assembled to match the known-good
      implementation exactly rather than to be equivalent by the standard.
      */
-    /// The same framing for a method this app does not otherwise know. Diagnostics
-    /// only — see `HIDDevice.ask`.
-    public static func requestJSON(methodName: String, params: String, id: Int) -> Data {
-        Data("{\"method\":\"\(methodName)\",\"params\":\(params),\"id\":\(id)}".utf8)
-    }
-
     public static func requestJSON(method: Method, params: String, id: Int) -> Data {
         Data("{\"method\":\"\(method.rawValue)\",\"params\":\(params),\"id\":\(id)}".utf8)
     }

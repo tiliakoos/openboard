@@ -1,8 +1,8 @@
 // Generated, not written. Edits here are lost on the next regeneration.
 //
 // Source: Claude's mark from CodexBar.app's ProviderIcon set. A third-party brand mark, used
-// to identify the vendor's own product — see THIRD-PARTY-NOTICES.md. The converter reads an installed copy of CodexBar and is
-// therefore not in this repository.
+// to identify the vendor's own product — see THIRD-PARTY-NOTICES.md. The converter reads
+// an installed copy of CodexBar and is therefore not in this repository.
 //
 // Reuses KeycapIcon and KeycapPath rather than declaring its own: an icon is an icon,
 // and KeycapIconView already knows how to draw one.
