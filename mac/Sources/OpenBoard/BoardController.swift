@@ -1214,47 +1214,63 @@ final class BoardController: ObservableObject {
         }
     }
 
-    /**
-     Click the status item, so the dial opens the same panel a mouse would.
-
-     `MenuBarExtra` gives no programmatic way to open its window — the scene owns the
-     `NSStatusItem` and does not expose it. So the button is found in the status bar
-     window and clicked, which is what a real click does and therefore behaves
-     identically, including closing again on a second press.
-     */
+    /// Open the menu, or close it if it is open: what a click on the icon does.
     private func openMenuBarPopover() {
-        clickStatusItem(reason: "opened the dropdown")
+        toggleMenu(mayOpen: true)
     }
 
     /**
-     Close the dropdown, for a row that opens one of *our* windows.
+     Close the menu, for a row that opens one of *our* windows.
 
-     Activating another application dismisses the panel by itself, which is why
-     jumping to a chat needs nothing here. Settings does: it is this app's own window,
-     the panel never resigns to it, and the menu is left hanging over the thing it just
-     opened.
+     Activating another application dismisses it by itself, which is why jumping to a
+     chat needs nothing here. Settings does: it is this app's own window, the panel never
+     resigns to it, and the menu is left hanging over the thing it just opened.
 
-     A click, because the click is what the panel listens to — the same route the dial
-     already uses, and the same reason: `MenuBarExtra` owns its `NSStatusItem` and
-     exposes no way to close it.
-
-     **Only safe from inside the open panel.** The click is a toggle, so calling this
-     when nothing is showing would *open* the menu instead. That is why it is a
-     separate command from `openSettings`, which the dial's long press also calls with
-     no panel on screen.
+     **Only safe from inside the open menu.** Up to macOS 26 this is a click, which would
+     open a closed one. That is why it is a separate command from `openSettings`, which
+     the dial's long press also calls with no menu on screen.
      */
     func dismissMenuBarPopover() {
-        clickStatusItem(reason: "closed the dropdown")
+        toggleMenu(mayOpen: false)
     }
 
-    private func clickStatusItem(reason: String) {
+    /**
+     `MenuBarExtra` owns its `NSStatusItem` and offers no way to open or close its window,
+     so the item is found through its status bar window.
+
+     Up to macOS 26 the item's button is clicked. macOS 27 ignores that click: the menu is
+     an "expanded interface session" there. Cancelling one is public API; asking for one is
+     not, so a system without it logs a line and nothing else happens. Both are called by
+     name because CI builds with the macOS 26 SDK, which has neither.
+     */
+    private func toggleMenu(mayOpen: Bool) {
         for window in NSApp.windows {
             guard let button = Self.statusButton(in: window.contentView) else { continue }
-            button.performClick(nil)
-            Log.write("menu: \(reason)")
+            guard #available(macOS 27, *) else {
+                button.performClick(nil)
+                Log.write("menu: clicked the icon")
+                return
+            }
+            let (ownItem, session, cancel, request) = (
+                Selector(("statusItem")), Selector(("expandedInterfaceSession")),
+                Selector(("cancel")), Selector(("_requestExpandedInterfaceSession"))
+            )
+            guard window.responds(to: ownItem),
+                  let item = window.perform(ownItem)?.takeUnretainedValue() as? NSStatusItem,
+                  item.responds(to: session)
+            else { break }
+            if let open = item.perform(session)?.takeUnretainedValue() as? NSObject {
+                guard open.responds(to: cancel) else { break }
+                open.perform(cancel)
+                Log.write("menu: closed")
+            } else if mayOpen {
+                guard item.responds(to: request) else { break }
+                item.perform(request)
+                Log.write("menu: opened")
+            }
             return
         }
-        Log.write("menu: FAILED — no status item button found")
+        Log.write("menu: FAILED — this macOS has no way in")
     }
 
     private static func statusButton(in view: NSView?) -> NSStatusBarButton? {
