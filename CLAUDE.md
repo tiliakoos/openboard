@@ -104,7 +104,8 @@ Claude Code hook (settings.json)
                  └─ BoardController  paints the pad, publishes to BoardModel (UI)
                       └─ HIDDevice / CodexProtocol   the v.oai.* HID RPC
 
-T3 Code's server (GET /api/orchestration/shell, polled ~1.5s, bearer token)
+T3 Code's server (GET /api/orchestration/shell, polled ~1.5s, bearer token; the short
+  list, and every thread at launch and every 10 min)
   └─ T3Client → T3Code.State   diffs threads, synthesizes t3_* events into BoardController.handle
        └─ SidebarSnapshot      the order T3's sidebar lists them in → SessionRegistry.arrange
 ```
