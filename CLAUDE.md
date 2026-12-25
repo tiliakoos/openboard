@@ -104,8 +104,9 @@ Claude Code hook (settings.json)
                  └─ BoardController  paints the pad, publishes to BoardModel (UI)
                       └─ HIDDevice / CodexProtocol   the v.oai.* HID RPC
 
-T3 Code's server (GET /api/orchestration/shell, polled ~1.5s, bearer token; the short
-  list, and every thread at launch and every 10 min)
+T3 Code's servers (GET /api/orchestration/shell, polled ~1.5s, bearer token; the short
+  list, and every thread at launch and every 10 min). This Mac's, and each machine added
+  in Settings: one T3Connection each
   └─ T3Client → T3Code.State   diffs threads, synthesizes t3_* events into BoardController.handle
        └─ SidebarSnapshot      the order T3's sidebar lists them in → SessionRegistry.arrange
 ```
@@ -143,6 +144,12 @@ is what makes the suite possible at all.
   T3 does not list come after its threads in the order they had. Replies and finished
   turns move nothing. T3's Working shelf and compact sidebar order differently and are
   not followed.
+- **Each T3 server knows only its own threads**, though T3's app shows every connected
+  machine's in one sidebar. So each machine is read by itself (`T3Connection`) and judges
+  only its own threads; the order is worked out across all of them. A thread elsewhere is
+  `t3:<thread>@<server>`; only `T3Code.wireID` goes on the wire. Machines are added by hand
+  (T3 encrypts its own list) and known by T3's environment id, which is checked before the
+  token is first sent, after any failure and every 10 min: an address can change hands.
 - **More sessions than keys wait, they are not dropped.** `SessionRegistry.waiting` holds
   every session that reported but has no key; the menu bar lists them ("Not on a key")
   with T3 threads and recent desktop/Cursor chats. A full board only lets a strictly

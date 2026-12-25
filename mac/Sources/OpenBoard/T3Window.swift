@@ -47,7 +47,9 @@ enum T3Window {
             return nil
         }
         guard let url = attribute(webArea, "AXURL") as? URL else { return nil }
-        return T3Code.threadID(fromAppURL: url.absoluteString)
+        return T3Code.threadID(
+            fromAppURL: url.absoluteString, servers: T3Code.readServers().map(\.id)
+        )
     }
 
     /**

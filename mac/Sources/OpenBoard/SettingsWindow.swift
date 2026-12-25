@@ -85,10 +85,10 @@ struct SettingsWindow: View {
                         ForEach(Harness.all) { item in
                             HarnessRow(
                                 harness: item,
-                                // T3 has no hooks to audit: connected is its server
+                                // T3 has no hooks to audit: connected is a server
                                 // answering with the token, and nothing less.
                                 connected: item.id == T3Code.harnessID
-                                    ? board.t3Status.isConnected
+                                    ? board.isT3Connected
                                     : installed.contains(item.id),
                                 everSeen: board.preferences.harnessesSeen.contains(item.id)
                             )

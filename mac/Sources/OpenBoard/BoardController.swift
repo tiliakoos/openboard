@@ -65,15 +65,9 @@ final class BoardController: ObservableObject {
     private var lastOpenLog: String?
     private var lastPresenceLog: String?
     private var lastCmuxLog: String?
-    /// T3 Code, read from its server — see `T3Code`. The state is the diff's baseline;
-    /// the titles name its rows, since a thread has no transcript here.
-    private let t3Client = T3Client()
-    private var t3 = T3Code.State()
-    private var t3Titles: [String: String] = [:]
-    private var t3Projects: [String: String] = [:]
-    private var t3Task: Task<Void, Never>?
-    private var lastT3Log: String?
-    private var t3UnknownStatuses: Set<String> = []
+    /// T3 Code, read from its servers — see `T3Code`. This Mac's first, then the machines
+    /// added in Settings.
+    private var t3Connections = [T3Connection()]
     /// Cursor's own chats — see `Cursor`. Their hooks arrive on the socket; their names
     /// and pending state are read from Cursor's chat list.
     private var cursor = Cursor.State()
@@ -82,15 +76,17 @@ final class BoardController: ObservableObject {
     private var lastCursorLog: String?
     /**
      Sessions the board has only seen listed, never reported: every T3 thread that may
-     hold a key, and desktop and Cursor chats active in the last `listedWindow`. Shown off
-     the board (when `isWorthListing`) so they can be put on a key by hand, and never
+     hold a key (`T3Connection.listed`), and desktop and Cursor chats active in the last
+     `listedWindow`. Shown off the board (when `isWorthListing`) so they can be put on a key by hand, and never
      placed by themselves — the first T3 snapshot's eighteen old greens are a history,
      not a board.
      */
-    private var t3Listed: [T3Code.Listing] = []
-    /// T3's sidebar as of the last snapshot, and as listed: in order, with moves made here
+    private var desktopRecent: [ClaudeDesktop.Chat] = []
+    private var desktopRecentAt: Date = .distantPast
+    private var cursorRecent: [Cursor.Recent] = []
+    private var cursorRecentAt: Date = .distantPast
+    /// T3's sidebar as listed: every server's threads in one order, with moves made here
     /// that T3 has not reported back yet.
-    private var t3Snapshot = T3Code.SidebarSnapshot()
     private var t3Sidebar: [T3Code.SidebarRow] = []
     /// Moves made in the menu bar, until a snapshot carries them. Without this a drag
     /// would spring back until the next poll. Past `until` T3's own order stands, so one it
@@ -98,10 +94,6 @@ final class BoardController: ObservableObject {
     private var t3Moves: [(move: T3Code.SidebarMove, until: Date)] = []
     /// `t3Sidebar` by session id, as of the last publish, for the rows.
     private var t3Places: [String: SidebarPlace] = [:]
-    private var desktopRecent: [ClaudeDesktop.Chat] = []
-    private var desktopRecentAt: Date = .distantPast
-    private var cursorRecent: [Cursor.Recent] = []
-    private var cursorRecentAt: Date = .distantPast
     /// Listed sessions dismissed by hand, hidden until they report — a new turn makes them
     /// known to the registry, which then decides. In memory: a relaunch lists only what is
     /// recent anyway.
@@ -133,8 +125,6 @@ final class BoardController: ObservableObject {
     private var repaintWanted = false
     /// Paint durations since the last summary, and the pad's answers at that point.
     private var paintTimings: [Duration] = []
-    /// T3 shell requests since the last summary. The poll period is this plus 1.5s.
-    private var t3PollTimings: [Duration] = []
     private var paintRPCs = 0
     private var statsSince = Date()
     private var statsAcks = AckStats()
@@ -1030,7 +1020,7 @@ final class BoardController: ObservableObject {
     /// `TerminalTitle.clean`.
     private func name(of entry: SessionRegistry.Entry) -> String? {
         cursorTitles[entry.sessionID]
-            ?? t3Titles[entry.sessionID]
+            ?? t3Connection(forSession: entry.sessionID)?.titles[entry.sessionID]
             ?? entry.tty.flatMap { terminalTitles[$0] }
             ?? entry.pid.flatMap { cmuxSurfaces[$0]?.title }.flatMap(TerminalTitle.clean)
             ?? SessionTitle.forSession(transcriptPath: entry.transcriptPath)
@@ -1304,35 +1294,130 @@ final class BoardController: ObservableObject {
     }
 
     /**
-     Read T3 Code's threads for as long as the app runs.
+     Read T3 Code's threads for as long as the app runs, from this Mac and every machine
+     added in Settings.
 
      Independent of the pad, like the hook socket: a thread that changes while the pad is
      asleep or away must already be on the board when it comes back.
      */
     private func startT3() {
-        t3Task?.cancel()
-        t3Task = Task { [weak self] in
+        t3Connections += T3Code.readServers().map { T3Connection(server: $0) }
+        publishT3Servers()
+        for connection in t3Connections { startT3(connection) }
+    }
+
+    private func startT3(_ connection: T3Connection) {
+        connection.task?.cancel()
+        connection.task = Task { [weak self] in
             while !Task.isCancelled {
-                guard let delay = await self?.pollT3() else { return }
+                guard let delay = await self?.pollT3(connection) else { return }
                 try? await Task.sleep(for: delay)
             }
         }
     }
 
-    /// A token was saved or removed. Asks now, rather than after a 30s wait that a
-    /// rejected token would otherwise be sitting in.
-    func t3TokenChanged() { startT3() }
+    /// This Mac's token was saved or removed. Asks now, rather than after a 30s wait that
+    /// a rejected token would otherwise be sitting in.
+    func t3TokenChanged() { startT3(t3Connections[0]) }
 
     /**
-     One read of T3's server, fed through `handle` as if each change were a hook.
+     Read T3 on another machine too. One already added takes the new address and token.
+
+     It has to answer now: only its server can say which machine it is.
+
+     - Returns: why it could not be added, or nil.
+     */
+    func addT3Server(address typed: String, token: String) async -> String? {
+        guard let address = T3Code.address(from: typed) else {
+            return "That is not an address. Try http://name:3773."
+        }
+        let found: T3Code.Environment
+        do {
+            found = try await T3Client.environment(at: address)
+        } catch {
+            Log.write("t3: \(address.absoluteString) not added — \(error.localizedDescription)")
+            return "No T3 Code server answered at \(address.absoluteString). \(error.localizedDescription)"
+        }
+        guard let server = T3Code.Server(environment: found, address: address, token: token) else {
+            return "The server at \(address.absoluteString) does not say which machine it is."
+        }
+        if let origin = T3Code.readRuntime().flatMap({ URL(string: $0.origin) }),
+           let own = try? await T3Client.environment(at: origin), own.environmentId == server.id {
+            return "That is this Mac's own server, which is read already."
+        }
+
+        let known = t3Connections.first { $0.server?.id == server.id }
+        let servers = t3Connections.compactMap(\.server)
+        do {
+            try T3Code.saveServers(
+                known == nil ? servers + [server] : servers.map { $0.id == server.id ? server : $0 }
+            )
+        } catch {
+            return error.localizedDescription
+        }
+        Log.write("t3: \(known == nil ? "added" : "updated") \(server.name) at \(server.address)")
+        let connection = known ?? T3Connection(server: server)
+        if known == nil { t3Connections.append(connection) } else { connection.update(server) }
+        publishT3Servers()
+        startT3(connection)
+        return nil
+    }
+
+    /// Stop reading another machine. Its threads leave the board with it.
+    func removeT3Server(id: String) async -> String? {
+        guard let connection = t3Connections.first(where: { $0.server?.id == id }) else { return nil }
+        do {
+            try T3Code.saveServers(t3Connections.compactMap(\.server).filter { $0.id != id })
+        } catch {
+            return error.localizedDescription
+        }
+        t3Connections.removeAll { $0 === connection }
+        publishT3Servers()
+        connection.task?.cancel()
+        // A read being handled could put a thread back on a key after this let it go.
+        await connection.task?.value
+        for entry in registry.allEntries where t3ServerID(ofSession: entry.sessionID) == id {
+            registry.release(sessionID: entry.sessionID)
+            if showSessionID == entry.sessionID { stopShow() }
+        }
+        Log.write("t3: removed \(connection.server?.name ?? id)")
+        followSidebar()
+        rebalanceBoard()
+        publish()
+        Task { await paint() }
+        return nil
+    }
+
+    private func publishT3Servers() {
+        model.apply(t3Status: t3Connections[0].status)
+        model.apply(t3Servers: t3Connections.compactMap { connection in
+            connection.server.map {
+                T3ServerView(id: $0.id, name: $0.name, address: $0.address, status: connection.status)
+            }
+        })
+    }
+
+    private func t3ServerID(ofSession sessionID: String) -> String? {
+        T3Code.threadID(fromSession: sessionID).flatMap(T3Code.serverID(ofThread:))
+    }
+
+    /// The server a T3 thread is on. Nil for a session that is not one.
+    private func t3Connection(forSession sessionID: String) -> T3Connection? {
+        guard T3Code.threadID(fromSession: sessionID) != nil else { return nil }
+        let server = t3ServerID(ofSession: sessionID)
+        return t3Connections.first { $0.server?.id == server }
+    }
+
+    /**
+     One read of a T3 server, fed through `handle` as if each change were a hook.
 
      The events go through the same path as every hook, so claiming, the "never steal an
      orange key" rule, laps and the log are the board's own rather than a second copy.
      */
-    private func pollT3() async -> Duration {
+    private func pollT3(_ connection: T3Connection) async -> Duration {
         let asked = ContinuousClock.now
-        let result = await t3Client.poll(full: t3.needsFullRead(now: Date()))
-        t3PollTimings.append(ContinuousClock.now - asked)
+        let result = await connection.client.poll(full: connection.state.needsFullRead(now: Date()))
+        connection.pollTimings.append(ContinuousClock.now - asked)
         // A token change restarted the loop while this was in flight; the new loop asks
         // again, and two loops applying snapshots would emit everything twice.
         guard !Task.isCancelled else { return .zero }
@@ -1344,21 +1429,21 @@ final class BoardController: ObservableObject {
         var promptSubmitted = false
         switch result {
         case let .snapshot(snapshot):
-            let update = t3.apply(snapshot, now: Date())
+            let update = connection.state.apply(snapshot, now: Date())
             emissions = update.emissions
-            status = .connected(threads: t3.threadCount)
+            status = .connected(threads: connection.state.threadCount)
             // Before the events, so a thread's first row already carries its name.
-            titlesChanged = update.titles != t3Titles || update.projects != t3Projects
+            titlesChanged = update.titles != connection.titles || update.projects != connection.projects
                 // Not `updatedAt`: it moves with every running thread, and the row's age
                 // only needs to be as fresh as the next publish.
                 || update.listed.map { [$0.threadID, $0.title ?? "", $0.phase.rawValue] }
-                    != t3Listed.map { [$0.threadID, $0.title ?? "", $0.phase.rawValue] }
-            t3Titles = update.titles
-            t3Projects = update.projects
-            t3Listed = update.listed
+                    != connection.listed.map { [$0.threadID, $0.title ?? "", $0.phase.rawValue] }
+            connection.titles = update.titles
+            connection.projects = update.projects
+            connection.listed = update.listed
             // Also before the events, so a new thread takes its place in the order at once.
-            t3Snapshot = update.sidebar
-            t3Moves.removeAll { t3Snapshot.reflects($0.move) || Date() >= $0.until }
+            connection.sidebar = update.sidebar
+            t3Moves.removeAll { update.sidebar.reflects($0.move) || Date() >= $0.until }
             if followSidebar() {
                 titlesChanged = true
                 Task { await paint() }
@@ -1369,15 +1454,21 @@ final class BoardController: ObservableObject {
             let unknown = Set(snapshot.threads.flatMap { [$0.status, $0.activityRunStatus] }
                 .compactMap { $0 })
                 .subtracting(T3Code.knownStatuses)
-                .subtracting(t3UnknownStatuses)
+                .subtracting(connection.unknownStatuses)
             if !unknown.isEmpty {
-                t3UnknownStatuses.formUnion(unknown)
-                Log.write("t3: unknown status \(unknown.sorted().joined(separator: ", ")) — shown as idle")
+                connection.unknownStatuses.formUnion(unknown)
+                Log.write("\(connection.logName): unknown status \(unknown.sorted().joined(separator: ", ")) — shown as idle")
             }
         case let .unavailable(why, detail):
             // A server that is gone may be relaunching, so its keys wait out the grace.
             // A token or protocol problem will not fix itself by waiting.
-            emissions = why == .serverDown ? t3.serverLost(now: Date()) : t3.reset()
+            // On a clock that stops while the Mac sleeps: another machine is always gone in
+            // the first seconds after waking, and the night does not count against it.
+            emissions = why == .serverDown
+                ? connection.state.serverLost(
+                    now: Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime)
+                )
+                : connection.state.reset()
             status = why
             reason = detail
         case .timedOut:
@@ -1386,22 +1477,25 @@ final class BoardController: ObservableObject {
             // the keys up after a minute and blank the board while T3 is busiest.
             // Hold the last snapshot. Two seconds, not fifteen — a long backoff is
             // what left a settled key lit after the server had already answered.
-            let held = t3.trackedCount
-            lastT3Log = Log.changed(
-                "t3", last: lastT3Log,
+            let held = connection.state.trackedCount
+            connection.lastLog = Log.changed(
+                connection.logName, last: connection.lastLog,
                 to: "busy — shell request timed out, holding \(held) thread\(held == 1 ? "" : "s")"
             )
             return .seconds(2)
         }
 
-        model.apply(t3Status: status)
-        lastT3Log = Log.changed("t3", last: lastT3Log, to: status.summary + (reason.map { " (\($0))" } ?? ""))
+        connection.status = status
+        publishT3Servers()
+        connection.lastLog = Log.changed(
+            connection.logName, last: connection.lastLog,
+            to: status.summary(remote: connection.server != nil) + (reason.map { " (\($0))" } ?? "")
+        )
         // Given up on the server — gone past its grace, or a token it refuses: its threads
         // are not listed either.
-        if !t3.isPrimed, !t3Listed.isEmpty {
-            t3Listed = []
-            t3Snapshot = T3Code.SidebarSnapshot()
-            t3Moves = []
+        if !connection.state.isPrimed, !connection.listed.isEmpty {
+            connection.forget()
+            t3Moves.removeAll { T3Code.serverID(ofThread: $0.move.threadID) == connection.server?.id }
             followSidebar()
             titlesChanged = true
         }
@@ -1412,7 +1506,9 @@ final class BoardController: ObservableObject {
         // Released directly rather than as an event: an event muted in the pane is the
         // likeliest way the original release was lost, and it would be refused again.
         if case .connected = status {
-            let orphans = t3.orphaned(registry.allEntries.map(\.sessionID))
+            let orphans = connection.state.orphaned(
+                registry.allEntries.map(\.sessionID), server: connection.server?.id
+            )
             for sessionID in orphans {
                 registry.release(sessionID: sessionID)
                 Log.write("t3: released \(sessionID.prefix(8)) — its thread is no longer tracked")
@@ -1432,7 +1528,7 @@ final class BoardController: ObservableObject {
         case .connected: return .milliseconds(1500)
         case .noToken, .serverDown: return .seconds(5)
         // Neither fixes itself, and a saved token restarts the loop at once anyway.
-        case .tokenRejected, .protocolMismatch: return .seconds(30)
+        case .tokenRejected, .protocolMismatch, .wrongServer: return .seconds(30)
         }
     }
 
@@ -1515,7 +1611,8 @@ final class BoardController: ObservableObject {
      */
     private func respondInT3(_ decision: Actions.Decision, target: SlotView, key: String) {
         guard let sessionID = target.sessionID,
-              let threadID = T3Code.threadID(fromSession: sessionID)
+              let threadID = T3Code.threadID(fromSession: sessionID),
+              let connection = t3Connection(forSession: sessionID)
         else { return }
         let raised = Focus.raise(target)
         // A question needs an answer typed in T3, and T3 itself refuses to dismiss one
@@ -1538,11 +1635,13 @@ final class BoardController: ObservableObject {
             }
             // Read after the raise, from the latest snapshot: a request answered in T3
             // meanwhile is gone, and its id must not be sent.
-            guard let requestID = t3.pendingRequestID(forSession: sessionID) else {
+            guard let requestID = connection.state.pendingRequestID(forSession: sessionID) else {
                 Log.write("key \(key): slot \(target.slot) has nothing pending any more — already answered")
                 return
             }
-            let result = await t3Client.respond(threadID: threadID, requestID: requestID, decision: answer)
+            let result = await connection.client.respond(
+                threadID: threadID, requestID: requestID, decision: answer
+            )
             switch result {
             case .sent:
                 Log.write("key \(key): \(answer) sent to slot \(target.slot) (T3)")
@@ -2157,14 +2256,14 @@ final class BoardController: ObservableObject {
         let delta = acks - statsAcks
         defer {
             paintTimings = []
-            t3PollTimings = []
+            for connection in t3Connections { connection.pollTimings = [] }
             paintRPCs = 0
             statsSince = Date()
             statsAcks = acks
         }
-        if !t3PollTimings.isEmpty {
-            let polls = t3PollTimings.map { Int($0.seconds * 1000) }.sorted()
-            Log.write("t3 stats: \(polls.count) polls, median \(polls[polls.count / 2])ms, max \(polls.last!)ms")
+        for connection in t3Connections where !connection.pollTimings.isEmpty {
+            let polls = connection.pollTimings.map { Int($0.seconds * 1000) }.sorted()
+            Log.write("\(connection.logName) stats: \(polls.count) polls, median \(polls[polls.count / 2])ms, max \(polls.last!)ms")
         }
         guard !paintTimings.isEmpty else { return }
         let ms = paintTimings.map { Int($0.seconds * 1000) }.sorted()
@@ -2647,7 +2746,8 @@ final class BoardController: ObservableObject {
     private func followSidebar() -> Bool {
         let before = t3Sidebar.map(\.threadID)
         let now = Date()
-        t3Sidebar = t3Moves.reduce(t3Snapshot) { $0.applying($1.move, at: now) }.rows()
+        let merged = T3Code.SidebarSnapshot(merging: t3Connections.map(\.sidebar))
+        t3Sidebar = t3Moves.reduce(merged) { $0.applying($1.move, at: now) }.rows()
         let boardMoved = registry.arrange(by: t3Sidebar.map(\.sessionID))
         return boardMoved || before != t3Sidebar.map(\.threadID)
     }
@@ -2684,17 +2784,21 @@ final class BoardController: ObservableObject {
         publish()
         Task { await paint() }
         Task {
-            switch await t3Client.reorder(moves) {
-            case .sent:
-                Log.write("\(what), in T3 too")
-            case let .failed(detail):
+            // One after another, each to the server its thread is on: a group can have
+            // members on several. Stops at the first refused.
+            for move in moves {
+                let result = await t3Connection(forSession: T3Code.sessionPrefix + move.threadID)?
+                    .client.reorder(move) ?? .failed("its machine was removed")
+                guard case let .failed(detail) = result else { continue }
                 Log.write("\(what): T3 refused it (\(detail)) — put back")
                 // Only these: it may have been dragged again since.
                 t3Moves.removeAll { moves.contains($0.move) }
                 followSidebar()
                 publish()
                 await paint()
+                return
             }
+            Log.write("\(what), in T3 too")
         }
     }
 
@@ -2747,9 +2851,10 @@ final class BoardController: ObservableObject {
     }
 
     private func enlistListed(_ sessionID: String) {
-        if let listing = t3Listed.first(where: { $0.sessionID == sessionID }) {
+        if let connection = t3Connection(forSession: sessionID),
+           let listing = connection.listed.first(where: { $0.sessionID == sessionID }) {
             // Not in the last snapshot: nothing would ever update or release its key.
-            guard let phase = t3.track(sessionID: sessionID) else { return }
+            guard let phase = connection.state.track(sessionID: sessionID) else { return }
             registry.enlist(
                 sessionID: sessionID,
                 cwd: listing.cwd,
@@ -2757,8 +2862,8 @@ final class BoardController: ObservableObject {
                 state: EventMapper.state(for: phase.eventName) ?? .idle
             )
             // Named now rather than at the next poll, which only names tracked threads.
-            if let title = listing.title { t3Titles[sessionID] = title }
-            if let project = listing.project { t3Projects[sessionID] = project }
+            if let title = listing.title { connection.titles[sessionID] = title }
+            if let project = listing.project { connection.projects[sessionID] = project }
         } else if let chat = desktopRecent.first(where: { $0.sessionID == sessionID }) {
             registry.enlist(
                 sessionID: sessionID,
@@ -2793,9 +2898,10 @@ final class BoardController: ObservableObject {
         registry.reset()
         // The pollers' baselines go too. Otherwise every thread T3 still tracks stays off
         // the board until its phase next changes — the stuck key the off-board list ended.
-        t3 = T3Code.State()
-        t3Listed = []
-        t3Snapshot = T3Code.SidebarSnapshot()
+        for connection in t3Connections {
+            connection.state = T3Code.State()
+            connection.forget()
+        }
         t3Moves = []
         followSidebar()
         cursor = Cursor.State()
@@ -2835,7 +2941,7 @@ final class BoardController: ObservableObject {
         let knownChats = Set(registry.allEntries.compactMap(\.claudeDesktopSession))
         var rows: [(view: SlotView, state: SessionState, at: Date)] = registry.listedWaiting(now: now)
             .map { (view(of: $0, slot: 0), $0.state, $0.updatedAt) }
-        for thread in t3Listed where !hidden.contains(thread.sessionID) {
+        for thread in t3Connections.flatMap(\.listed) where !hidden.contains(thread.sessionID) {
             let state = EventMapper.state(for: thread.phase.eventName) ?? .idle
             let finished = thread.finishedAt ?? thread.updatedAt ?? .distantPast
             guard SessionRegistry.isWorthListing(state, since: finished, now: now) else { continue }
@@ -2890,7 +2996,8 @@ final class BoardController: ObservableObject {
             isNamed: title != nil,
             cwd: cwd,
             emitting: Viewing.appearance(state, isFocused: false, from: model.appearances),
-            sidebar: t3Places[sessionID]
+            sidebar: t3Places[sessionID],
+            machine: t3Connection(forSession: sessionID)?.server?.name
         )
     }
 
@@ -2910,7 +3017,8 @@ final class BoardController: ObservableObject {
             // What you asked for, falling back to the folder. Two sessions in one
             // repo are otherwise identical rows.
             title: name ?? entry.cwd.map { URL(fileURLWithPath: $0).lastPathComponent },
-            project: t3Projects[entry.sessionID] ?? entry.cwd.map(Self.projectName),
+            project: t3Connection(forSession: entry.sessionID)?.projects[entry.sessionID]
+                ?? entry.cwd.map(Self.projectName),
             surface: entry.tty.map { $0.replacingOccurrences(of: "/dev/", with: "") }
                 ?? entry.entrypoint,
             since: entry.updatedAt,
@@ -2931,7 +3039,8 @@ final class BoardController: ObservableObject {
             isFocused: viewing,
             isPinned: entry.pinned,
             isHeld: entry.held,
-            sidebar: t3Places[entry.sessionID]
+            sidebar: t3Places[entry.sessionID],
+            machine: t3Connection(forSession: entry.sessionID)?.server?.name
         )
     }
 

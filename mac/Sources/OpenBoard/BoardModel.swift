@@ -31,6 +31,11 @@ final class BoardModel: ObservableObject {
     /// Whether T3 Code's server is being read. Its harness has no hooks to audit, so this
     /// is what "connected" means for it.
     @Published private(set) var t3Status: T3Code.Status = .noToken
+    /// The same for the other machines added in Settings.
+    @Published private(set) var t3Servers: [T3ServerView] = []
+
+    /// Any one machine is enough: T3 can run on another and not here.
+    var isT3Connected: Bool { t3Status.isConnected || t3Servers.contains { $0.status.isConnected } }
 
     /**
      What to call the pad on screen.
@@ -210,11 +215,23 @@ final class BoardModel: ObservableObject {
         if self.t3Status != t3Status { self.t3Status = t3Status }
     }
 
+    func apply(t3Servers: [T3ServerView]) {
+        if self.t3Servers != t3Servers { self.t3Servers = t3Servers }
+    }
+
     func apply(isWired: Bool) { self.isWired = isWired }
 
     func apply(deviceSerial: String?) { self.deviceSerial = deviceSerial }
 
     func apply(padStatus: PadStatus?) { self.padStatus = padStatus }
+}
+
+/// Another machine T3 Code runs on, as Settings lists it. Without its token.
+struct T3ServerView: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let address: String
+    let status: T3Code.Status
 }
 
 /// Where T3 Code's sidebar lists a thread.
@@ -298,6 +315,8 @@ struct SlotView: Identifiable, Equatable {
     var isHeld: Bool = false
     /// Nil for a session that is not a T3 thread.
     var sidebar: SidebarPlace?
+    /// The other machine it runs on. Nil for this Mac.
+    var machine: String?
 
     /// Off the board, but shown with the rest while the pad is away.
     var isShownWithoutPad: Bool {
@@ -322,12 +341,14 @@ struct SlotView: Identifiable, Equatable {
     }
 
     /// The second line, beside the origin badge: the project, brighter than the rest
-    /// because it is what tells rows apart, then `SessionDetail`.
+    /// because it is what tells rows apart, then the machine if it is not this one, then
+    /// `SessionDetail`.
     func detail(at now: Date) -> Text? {
-        let rest = SessionDetail.line(
+        let line = SessionDetail.line(
             terminal: surface, age: since.map { SessionDetail.age(since: $0, now: now) },
             isNamed: isNamed
         )
+        let rest = [machine, line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         guard let project, !project.isEmpty else { return rest.isEmpty ? nil : Text(rest) }
         let name = Text(project).foregroundStyle(.secondary)
         return rest.isEmpty ? name : Text("\(name) · \(rest)")
@@ -335,6 +356,7 @@ struct SlotView: Identifiable, Equatable {
 
     /// The full path, for the row's tooltip, with the home directory shortened to `~`.
     var path: String? {
+        if let machine { return cwd.map { "\(machine): \($0)" } }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return cwd.map { $0.hasPrefix(home) ? "~" + $0.dropFirst(home.count) : $0 }
     }

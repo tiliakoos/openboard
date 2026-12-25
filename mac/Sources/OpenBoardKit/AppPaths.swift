@@ -67,6 +67,13 @@ public enum AppPaths {
         state(env: env).appendingPathComponent("t3code.token")
     }
 
+    /// The other machines T3 Code runs on. See `T3Code.readServers`.
+    public static func t3Servers(
+        env: [String: String] = ProcessInfo.processInfo.environment
+    ) -> URL {
+        state(env: env).appendingPathComponent("t3code-servers.json")
+    }
+
     private static func overrideDirectory(env: [String: String]) -> URL? {
         guard let override = env["OPENBOARD_HOME"], !override.isEmpty else { return nil }
         return URL(fileURLWithPath: override)

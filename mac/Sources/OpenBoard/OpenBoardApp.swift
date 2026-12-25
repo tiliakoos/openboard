@@ -77,6 +77,9 @@ struct BoardCommands: Sendable {
     var reconnect: @MainActor () -> Void = {}
     /// The T3 Code token was saved or removed. Asks T3 again now.
     var t3TokenChanged: @MainActor () -> Void = {}
+    /// Read T3 Code on another machine too. Returns why not, or nil.
+    var addT3Server: @MainActor (_ address: String, _ token: String) async -> String? = { _, _ in nil }
+    var removeT3Server: @MainActor (_ id: String) async -> String? = { _ in nil }
     /// Show one state on the pad. A color at 55% on an emissive key is not a swatch
     /// at 55% opacity, so the only honest preview is the hardware itself.
     var previewState: @MainActor (SessionState) -> Void = { _ in }
@@ -177,6 +180,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bindingsChanged: { [weak self] in self?.controller?.bindingsChanged() },
         reconnect: { [weak self] in self?.controller?.reconnect() },
         t3TokenChanged: { [weak self] in self?.controller?.t3TokenChanged() },
+        addT3Server: { [weak self] address, token in
+            await self?.controller?.addT3Server(address: address, token: token)
+        },
+        removeT3Server: { [weak self] id in await self?.controller?.removeT3Server(id: id) },
         previewState: { [weak self] state in self?.controller?.preview(state) },
         resetColors: { [weak self] in
             self?.board.resetColors()

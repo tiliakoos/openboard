@@ -59,6 +59,9 @@ public enum T3Code {
     public struct Environment: Decodable, Sendable {
         /// Absent on hosts older than protocol negotiation.
         public let orchestrationProtocolVersion: Int?
+        public let environmentId: String?
+        /// The machine's name.
+        public let label: String?
     }
 
     /*
@@ -72,7 +75,7 @@ public enum T3Code {
         /// subagents. A T3 too old to know the question sends every thread, without it.
         struct OlderSettled: Decodable, Sendable {}
 
-        public let threads: [ThreadShell]
+        public internal(set) var threads: [ThreadShell]
         public let projects: [ProjectShell]
         let olderSettled: OlderSettled?
 
@@ -98,7 +101,7 @@ public enum T3Code {
             public let relationshipToParent: String?
         }
 
-        public let id: String
+        public internal(set) var id: String
         public let projectId: String?
         public let title: String?
         public let status: String?
@@ -454,11 +457,16 @@ public enum T3Code {
          nothing emits again, and a thread row has no pid for `prune` to find dead: the
          key held its last color until the board was reset. Checked after each snapshot,
          so a lost release costs one poll.
+
+         - Parameter server: whose threads these are, nil for this Mac's. Another server's
+           are not tracked here, and not for this one to judge.
          */
-        public func orphaned(_ sessionIDs: [String]) -> [String] {
+        public func orphaned(_ sessionIDs: [String], server: String? = nil) -> [String] {
             guard primed else { return [] }
             return sessionIDs.filter { session in
-                T3Code.threadID(fromSession: session).map { tracked[$0] == nil } ?? false
+                T3Code.threadID(fromSession: session).map {
+                    T3Code.serverID(ofThread: $0) == server && tracked[$0] == nil
+                } ?? false
             }
         }
 
@@ -501,13 +509,17 @@ public enum T3Code {
      `#/<environment>/<thread>`. Other pages have two segments too — `#/settings/general`,
      `#/projects/<key>`, `#/draft/<id>` — so the first must be an environment id, which
      is a UUID, before the second is read as a thread.
+
+     - Parameter servers: the ids of the other machines being read, whose threads are
+       marked with theirs.
      */
-    public static func threadID(fromAppURL url: String) -> String? {
+    public static func threadID(fromAppURL url: String, servers: [String] = []) -> String? {
         guard let hash = url.firstIndex(of: "#") else { return nil }
         let route = url[url.index(after: hash)...].split(separator: "?").first ?? ""
         let segments = route.split(separator: "/").map(String.init)
         guard segments.count == 2, UUID(uuidString: segments[0]) != nil else { return nil }
-        return segments[1]
+        return servers.contains(segments[0])
+            ? threadID(segments[1], onServer: segments[0]) : segments[1]
     }
 
     // MARK: - the token
@@ -537,18 +549,21 @@ public enum T3Code {
         _ token: String,
         env: [String: String] = ProcessInfo.processInfo.environment
     ) throws {
-        let url = AppPaths.t3Token(env: env)
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        try writePrivate(Data(trimmed.utf8), to: AppPaths.t3Token(env: env))
+    }
+
+    static func writePrivate(_ data: Data, to url: URL) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700]
         )
-        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         // Created 0600 rather than chmodded after: a world-readable file, however briefly,
         // is a token anyone on the Mac could have copied.
         guard FileManager.default.createFile(
             atPath: url.path,
-            contents: Data(trimmed.utf8),
+            contents: data,
             attributes: [.posixPermissions: 0o600]
         ) else { throw CocoaError(.fileWriteUnknown) }
         // `createFile` keeps an existing file's mode.
@@ -576,6 +591,8 @@ public enum T3Code {
         case serverDown
         case protocolMismatch(Int?)
         case tokenRejected
+        /// The address now belongs to another machine. It is not sent the token.
+        case wrongServer
         case connected(threads: Int)
 
         public var isConnected: Bool {
@@ -583,10 +600,13 @@ public enum T3Code {
             return false
         }
 
-        public var summary: String {
+        /// - Parameter remote: whether the server is on another machine, where "not running"
+        ///   is more than anyone here can know.
+        public func summary(remote: Bool = false) -> String {
             switch self {
             case .noToken: "no token"
-            case .serverDown: "T3 Code is not running"
+            case .serverDown: remote ? "not answering" : "T3 Code is not running"
+            case .wrongServer: "another machine answers at this address — add it again"
             case let .protocolMismatch(version):
                 "T3 speaks protocol \(version.map(String.init) ?? "unknown"), not \(T3Code.protocolVersion) — staying dark"
             case .tokenRejected: "token rejected — mint a new one"
@@ -613,7 +633,7 @@ public enum T3Code {
         commandRequest([
             "type": "runtime-request.respond",
             "commandId": commandID,
-            "threadId": threadID,
+            "threadId": wireID(threadID),
             "requestId": requestID,
             "decision": decision,
         ])
@@ -624,7 +644,7 @@ public enum T3Code {
         commandRequest([
             "type": move.isPinned ? "thread.pin.reorder" : "thread.active.reorder",
             "commandId": commandID,
-            "threadId": move.threadID,
+            "threadId": wireID(move.threadID),
             "orderKey": move.key,
         ])
     }

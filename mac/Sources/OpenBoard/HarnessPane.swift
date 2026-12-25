@@ -48,7 +48,7 @@ struct HarnessPane: View {
         case .automatic: installedIDs.contains(harness.id) && hooks.isHealthy
         case .manual: installedIDs.contains(harness.id)
         // Installed proves nothing here: without a token its server answers no one.
-        case .token: board.t3Status.isConnected
+        case .token: board.isT3Connected
         }
     }
 
@@ -168,6 +168,7 @@ struct HarnessPane: View {
                 if let hookNote {
                     Text(hookNote).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
+                T3ServersSection()
             }
         }
     }
@@ -265,7 +266,7 @@ struct HarnessPane: View {
     /// The connection, in words. Shown in both the empty state and the connected card:
     /// a token pasted before any thread has run must still visibly do something.
     private var tokenStatus: String {
-        let summary = board.t3Status.summary
+        let summary = board.t3Status.summary()
         return summary.prefix(1).uppercased() + summary.dropFirst() + "."
     }
 
@@ -364,6 +365,8 @@ struct HarnessPane: View {
         if let hookNote {
             Text(hookNote).font(.system(size: 11)).foregroundStyle(.secondary)
         }
+
+        if case .token = harness.setup { T3ServersSection() }
     }
 
     /**

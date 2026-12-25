@@ -124,6 +124,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
        is refused outright on recent systems, which looks identical to a denial. -->
   <key>NSAppleEventsUsageDescription</key>
   <string>OpenBoard drives System Events to type snippets and send keystrokes, and your terminal to jump to a chat.</string>
+  <!-- T3 Code on another machine is read at whatever address it was added with, and T3
+       serves plain HTTP. macOS refuses that to a named host without this, and there is no
+       list of hosts to name here. The settings window says what it means for the token. -->
+  <key>NSAppTransportSecurity</key>
+  <dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>OpenBoard reads T3 Code on the other machines you add in Settings.</string>
   <key>CFBundleIconFile</key>           <string>OpenBoard</string>
 </dict>
 </plist>

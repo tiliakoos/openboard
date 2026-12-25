@@ -46,7 +46,7 @@ a rainbow while you dictate.
 | **Claude Code** in Terminal, iTerm2, cmux, Warp | hooks in `~/.claude/settings.json`, installed by the app | jumps to the exact tab or pane |
 | **Claude Code** in VS Code | the same hooks | reveals the panel holding that chat; the integrated terminal only raises VS Code |
 | **Claude desktop app** (Code tab) | the same hooks | opens that chat; archiving it frees the key |
-| **T3 Code** | polls T3's local server with a token | opens that thread |
+| **T3 Code**, on this Mac and any other machine you add | polls each T3 server with a token | opens that thread |
 | **Cursor** (Agents window) | Cursor runs Claude Code's hooks for its own chats | opens that chat |
 
 Hermes Agent is described too, with its gap stated: it has no completion event. Subagents, child threads and cloud sessions never take a
@@ -133,7 +133,9 @@ Dock icon; it lives in the menu bar and walks you through setup:
 
 Hooks are read when a session starts, so open a new Claude Code session to see a key
 light. For T3 Code, open **T3 Code** in Settings' sidebar and save a token (the pane gives
-the command that mints one). Turn on **Open OpenBoard at login** in Settings → Device.
+the command that mints one). Threads on another machine need that machine added there too,
+under **Other machines**: its address and a token minted on it. Turn on **Open OpenBoard at
+login** in Settings → Device.
 
 ## Updating
 
@@ -155,7 +157,7 @@ app in place, which keeps permissions, the login item and hook paths working.
 
 | | |
 |---|---|
-| `~/Library/Application Support/OpenBoard/` | settings, colours, calibration, T3 token (plain JSON) |
+| `~/Library/Application Support/OpenBoard/` | settings, colours, calibration, T3 tokens (plain text) |
 | `~/Library/Logs/OpenBoard/app.log` | what the app saw and did — where every diagnosis starts |
 
 The log contains session names and working-directory paths. It never leaves the machine,

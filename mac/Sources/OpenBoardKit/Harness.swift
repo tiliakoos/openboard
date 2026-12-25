@@ -341,8 +341,9 @@ extension Harness {
             Surface(
                 id: "t3code",
                 name: "T3 Code",
-                detection: "Every thread's status, read from T3's local server about every "
-                    + "second and a half. Claude, Codex and any other provider alike.",
+                detection: "Every thread's status, read from T3's server about every second "
+                    + "and a half, on this Mac and any other machine added above. Claude, "
+                    + "Codex and any other provider alike.",
                 jump: "Opens that thread by its sidebar row, then brings T3 Code forward. "
                     + "A thread not in the sidebar — inside a collapsed project — only "
                     + "brings T3 forward."
